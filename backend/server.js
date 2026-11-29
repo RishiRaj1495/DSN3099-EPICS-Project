@@ -15,7 +15,7 @@ const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
 const TOKEN_TTL_MS = 8 * 3600e3;
 const readJson = (rel) => JSON.parse(fs.readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'));
 
-export async function buildApp({ store } = {}) {
+export async function buildApp({ store, random } = {}) {
   const rules = readJson('../public/rules.json');
   const seed = readJson('../public/data/seed.json');
   if (!store) {
@@ -23,7 +23,7 @@ export async function buildApp({ store } = {}) {
     else store = createMemoryStore();
   }
   await store.init();
-  const svc = createService({ store, rules, seed });
+  const svc = createService({ store, rules, seed, random });
   await svc.seedIfEmpty();
 
   const sign = (payload) => {
@@ -82,6 +82,9 @@ export async function buildApp({ store } = {}) {
       if (m === 'GET' && path === '/leaderboard') return send(res, 200, await svc.getLeaderboard(needUser()));
       if (m === 'GET' && path === '/quiz') return send(res, 200, await svc.getQuiz(needUser()));
       if (m === 'POST' && path === '/quiz/answer') return send(res, 200, await svc.answerQuiz(needUser(), await body(req)));
+      if (m === 'GET' && path === '/challenges') return send(res, 200, await svc.getChallenges(needUser()));
+      if (m === 'POST' && path === '/challenges/claim') return send(res, 200, await svc.claimChallenge(needUser(), await body(req)));
+      if (m === 'POST' && path === '/redeem') return send(res, 200, await svc.redeemReward(needUser(), await body(req)));
       if (m === 'GET' && path === '/reports/mine') return send(res, 200, await svc.listMyReports(needUser()));
       if (m === 'POST' && path === '/reports') return send(res, 200, await svc.submitReport(needUser(), await body(req)));
 
@@ -98,6 +101,10 @@ export async function buildApp({ store } = {}) {
         needAdmin();
         return send(res, 200, await svc.adminListReports(Object.fromEntries(url.searchParams)));
       }
+      if (m === 'GET' && path === '/admin/spotchecks') { needAdmin(); return send(res, 200, await svc.adminListSpotChecks()); }
+      if (m === 'POST' && path === '/admin/spotchecks/sample') { needAdmin(); return send(res, 200, await svc.adminSampleSpotCheck()); }
+      const sm = path.match(/^\/admin\/spotchecks\/([^/]+)$/);
+      if (m === 'PATCH' && sm) { needAdmin(); return send(res, 200, await svc.adminResolveSpotCheck(decodeURIComponent(sm[1]), (await body(req)).result)); }
       const pm = path.match(/^\/admin\/reports\/([^/]+)$/);
       if (m === 'PATCH' && pm) { needAdmin(); return send(res, 200, await svc.adminUpdateReport(decodeURIComponent(pm[1]), await body(req))); }
 

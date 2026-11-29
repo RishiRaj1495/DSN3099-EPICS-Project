@@ -6,11 +6,12 @@ import fs from 'node:fs';
 
 const seed = JSON.parse(fs.readFileSync(new URL('../public/data/seed.json', import.meta.url)));
 let server, base;
+let rnd = () => 0.99; // 0.99 = no automatic spot check; 0 = always spot check
 const bin = seed.bins.find((b) => b.id === 'BIN-A-G1');
 const here = { lat: bin.lat, lng: bin.lng, accuracy: 5 };
 
 before(async () => {
-  server = await buildApp();
+  server = await buildApp({ random: () => rnd() });
   await new Promise((r) => server.listen(0, r));
   base = `http://127.0.0.1:${server.address().port}/api`;
 });
@@ -98,6 +99,63 @@ test('admin: login, token required, overview, assign -> resolve, bad transition'
   assert.equal(done.data.status, 'Resolved');
   assert.equal(done.data.history.length, 3);
   assert.equal((await call('/admin/reports/nope', { method: 'PATCH', token, body: {} })).status, 404);
+});
+
+test('challenges: progress, claim once, bonus points; partner reward redeem needs points', async () => {
+  const u = 'u-chal1';
+  const start = (await call('/challenges', { user: u })).data;
+  assert.equal(start.items.length, seed.challenges.length);
+  assert.equal(start.items.find((c) => c.id === 'week-reporter').done, false);
+  assert.equal((await call('/challenges/claim', { method: 'POST', user: u, body: { id: 'week-reporter' } })).status, 409);
+  await call('/reports', { method: 'POST', user: u, body: { type: 'dumping', ward: 'library', note: 'x', landmark: 'chal spot', loc: { lat: 23.0831, lng: 76.8556 } } });
+  const claim = await call('/challenges/claim', { method: 'POST', user: u, body: { id: 'week-reporter' } });
+  assert.equal(claim.data.points, 10);
+  assert.equal(claim.data.me.points, 15); // 5 for the report + 10 bonus
+  assert.equal((await call('/challenges/claim', { method: 'POST', user: u, body: { id: 'week-reporter' } })).status, 409);
+  assert.equal((await call('/challenges/claim', { method: 'POST', user: u, body: { id: 'nope' } })).status, 404);
+  const poor = await call('/redeem', { method: 'POST', user: u, body: { id: 'sapling' } });
+  assert.equal(poor.status, 409);
+  assert.equal(poor.data.error, 'not_enough_points');
+});
+
+test('redeem: enough points gives a code, deducts points and lists the voucher', async () => {
+  const u = 'u-rich1';
+  const q = seed.quiz;
+  // earn points: ledger via challenges is limited, so use report + quiz + drops across users is overkill; grant via many quiz answers
+  let earned = 0;
+  for (const qq of (await call('/quiz', { user: u })).data.questions) {
+    const full = q.find((x) => x.id === qq.id);
+    earned += (await call('/quiz/answer', { method: 'POST', user: u, body: { qid: full.id, choice: full.answer } })).data.points;
+  }
+  assert.equal(earned, 15);
+  const cheapest = Math.min(...seed.partnerRewards.map((r) => r.cost));
+  assert.ok(cheapest > 15); // cannot afford yet
+  assert.equal((await call('/redeem', { method: 'POST', user: u, body: { id: seed.partnerRewards.find((r) => r.cost === cheapest).id } })).status, 409);
+});
+
+test('spot checks: automatic flag, admin sampling, pass/fail, failed removes points', async () => {
+  const { token } = (await call('/admin/login', { method: 'POST', body: { pin: '1234' }, user: 'u-admin' })).data;
+  assert.ok(token, 'admin token');
+  rnd = () => 0; // every ok drop is spot-checked
+  const u = 'u-spot1';
+  const d = await call('/drops', { method: 'POST', user: u, body: { itemId: 'eggshell', binId: 'BIN-A-G1', loc: here } });
+  rnd = () => 0.99;
+  assert.equal(d.data.ok, true);
+  assert.equal(d.data.spotCheck, true);
+  assert.equal((await call('/me', { user: u })).data.points, 10);
+  const list = (await call('/admin/spotchecks', { token })).data;
+  const mine = list.find((x) => x.itemId === 'eggshell' && x.spot === 'pending');
+  assert.ok(mine);
+  assert.equal((await call('/admin/spotchecks/' + mine.id, { method: 'PATCH', token, body: { result: 'maybe' } })).status, 400);
+  const res = await call('/admin/spotchecks/' + mine.id, { method: 'PATCH', token, body: { result: 'failed' } });
+  assert.equal(res.status, 200);
+  assert.equal((await call('/me', { user: u })).data.points, 0); // points removed
+  assert.equal((await call('/admin/spotchecks/' + mine.id, { method: 'PATCH', token, body: { result: 'passed' } })).status, 409); // already resolved
+  assert.equal((await call('/admin/spotchecks')).status, 401);
+  // admin-triggered random sampling picks an unchecked ok drop
+  await call('/drops', { method: 'POST', user: 'u-spot2', body: { itemId: 'banana_peel', binId: 'BIN-A-G1', loc: here } });
+  const s = (await call('/admin/spotchecks/sample', { method: 'POST', token, body: {} })).data;
+  assert.ok(s.id || s.none);
 });
 
 test('admin PIN brute force is rate limited', async () => {

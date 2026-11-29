@@ -205,6 +205,7 @@ async function handleCode(text) {
         <h2>${icon('check', 22)} ${esc(t('drop.success'))}</h2>
         <p><strong>${esc(t('drop.earned', { n: res.points }))}</strong>${res.streak ? ' · ' + esc(t('drop.streak', { n: res.streak })) : ''}</p>
         ${names.map((n) => `<p class="small">${esc(t('drop.newBadge', { name: n }))}</p>`).join('')}
+        ${res.spotCheck ? `<p class="small sub">${esc(t('drop.spot'))}</p>` : ''}
         <div class="row">
           <a class="btn" href="#/scan">${esc(t('drop.another'))}</a>
           <a class="btn ghost" href="#/rewards">${esc(t('drop.viewRewards'))}</a>

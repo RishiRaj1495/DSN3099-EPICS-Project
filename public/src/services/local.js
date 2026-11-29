@@ -8,6 +8,7 @@ import { validateDrop } from '../shared/fraud.js';
 import { computeBadges, updateStreak, liveStreak, wardRisk } from '../shared/engagement.js';
 import { findDuplicate, canTransition, OPEN_STATUSES } from '../shared/reports.js';
 import { dayKey, mulberry32, clamp } from '../shared/util.js';
+import { challengeProgress, weekKey, daysLeftInWeek, claimKind, redeemCode, redemptions } from '../shared/challenges.js';
 
 const KEY = 'sortright:v2';
 const ADMIN_FLAG = 'sortright:admin';
@@ -16,6 +17,12 @@ const SPECIAL = ['ewaste', 'hazardous', 'domestic_hazardous'];
 let db = null;
 let seed = null;
 let rules = null;
+
+function httpError(status, code) {
+  const e = new Error(code);
+  e.status = status;
+  return e;
+}
 
 const uid = () =>
   typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -162,6 +169,7 @@ function buildMe() {
       capReached: s.capReached,
     }),
     counts: { drops: s.ok.length, reports: s.reports, quizCorrect: s.quizCorrect },
+    redemptions: redemptions(db.me.id, db.ledger),
   };
 }
 
@@ -243,6 +251,7 @@ const api = {
       pts: v.points,
       hash: imageHash,
       distance: v.distance,
+      spot: v.ok && Math.random() < (rules.engagement.spotCheckRate || 0) ? 'pending' : null,
     };
     db.drops.push(rec);
     if (v.ok) db.me.streak = updateStreak(db.me.streak, now);
@@ -270,6 +279,7 @@ const api = {
       actualBin: bin ? bin.color : null,
       streak: me.streak.count,
       newBadges: me.badges.filter((b) => !before.includes(b)),
+      spotCheck: rec.spot === 'pending',
       me,
     };
   },
@@ -372,6 +382,77 @@ const api = {
     }
     persist();
     return { ok: true, report, points, me: buildMe() };
+  },
+
+  /* ----- weekly challenges and partner rewards ----- */
+  async getChallenges() {
+    const now = Date.now();
+    const wk = weekKey(now);
+    const campusOk = db.daily.filter((r) => r.date >= wk).reduce((a, r) => a + r.ok, 0);
+    const items = challengeProgress(seed.challenges, {
+      now,
+      userId: db.me.id,
+      drops: db.drops,
+      reports: db.reports,
+      categoryOf: (id) => rules.items.find((i) => i.id === id)?.category,
+      campusOk,
+      ledger: db.ledger,
+    });
+    return { week: wk, daysLeft: daysLeftInWeek(now), items };
+  },
+
+  async claimChallenge({ id }) {
+    const { week, items } = await api.getChallenges();
+    const c = items.find((x) => x.id === id);
+    if (!c) throw httpError(404, 'not_found');
+    if (c.claimed) throw httpError(409, 'already_claimed');
+    if (!c.claimable) throw httpError(409, 'not_complete');
+    db.ledger.push({ t: Date.now(), kind: claimKind(id, week), pts: c.bonus });
+    persist();
+    return { ok: true, points: c.bonus, me: buildMe() };
+  },
+
+  async getPartnerRewards() {
+    return seed.partnerRewards;
+  },
+
+  async redeemReward({ id }) {
+    const r = seed.partnerRewards.find((x) => x.id === id);
+    if (!r) throw httpError(404, 'not_found');
+    if (buildMe().points < r.cost) throw httpError(409, 'not_enough_points');
+    const t = Date.now();
+    db.ledger.push({ t, kind: 'redeem:' + id, pts: -r.cost });
+    persist();
+    return { ok: true, code: redeemCode(db.me.id, t, id), me: buildMe() };
+  },
+
+  /* ----- spot checks (authority) ----- */
+  async adminListSpotChecks() {
+    return db.drops
+      .filter((d) => d.spot)
+      .map((d) => ({ id: d.id, t: d.t, itemId: d.itemId, binId: d.binId, ward: d.ward, pts: d.pts, spot: d.spot }))
+      .sort((a, b) => b.t - a.t);
+  },
+
+  /** Pick a random verified drop from the last 7 days that has not been checked yet. */
+  async adminSampleSpotCheck() {
+    const pool = db.drops.filter((d) => d.ok && !d.spot && d.t > Date.now() - 7 * 864e5);
+    if (!pool.length) return { none: true };
+    const d = pool[Math.floor(Math.random() * pool.length)];
+    d.spot = 'pending';
+    persist();
+    return { id: d.id };
+  },
+
+  async adminResolveSpotCheck(id, result) {
+    const d = db.drops.find((x) => x.id === id);
+    if (!d) throw httpError(404, 'not_found');
+    if (d.spot !== 'pending') throw httpError(409, 'not_pending');
+    if (result !== 'passed' && result !== 'failed') throw httpError(400, 'bad_result');
+    d.spot = result;
+    if (result === 'failed' && d.pts) db.ledger.push({ t: Date.now(), kind: 'spot_fail:' + d.id, pts: -d.pts });
+    persist();
+    return { ok: true };
   },
 
   /* ----- authority dashboard ----- */

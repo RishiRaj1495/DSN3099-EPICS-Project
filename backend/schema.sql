@@ -6,8 +6,9 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS drops (
   id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), t BIGINT NOT NULL,
   item_id TEXT, bin_id TEXT, ward TEXT, ok BOOLEAN NOT NULL, reasons JSONB NOT NULL DEFAULT '[]',
-  pts INT NOT NULL DEFAULT 0, hash TEXT, distance INT
+  pts INT NOT NULL DEFAULT 0, hash TEXT, distance INT, spot TEXT
 );
+ALTER TABLE drops ADD COLUMN IF NOT EXISTS spot TEXT;  -- for databases created before spot checks existed
 CREATE INDEX IF NOT EXISTS drops_user_t ON drops (user_id, t);
 CREATE TABLE IF NOT EXISTS reports (
   id TEXT PRIMARY KEY, user_id TEXT NOT NULL, type TEXT NOT NULL, ward TEXT NOT NULL,

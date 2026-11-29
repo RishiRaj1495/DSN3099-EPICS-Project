@@ -2,13 +2,13 @@
 import { api } from '../services/index.js';
 import { getRules, itemById } from '../rules.js';
 import { t, L } from '../i18n.js';
-import { esc, icon, pct, timeAgo } from '../ui.js';
+import { esc, icon, pct, timeAgo, toast } from '../ui.js';
 import { BADGE_IDS } from '../shared/engagement.js';
 
 let tab = 'wards';
 
 export async function render(root) {
-  const [me, drops, lb] = await Promise.all([api.getMe(), api.getDrops(6), api.getLeaderboard()]);
+  const [me, drops, lb, ch, partners] = await Promise.all([api.getMe(), api.getDrops(6), api.getLeaderboard(), api.getChallenges(), api.getPartnerRewards()]);
   const rules = getRules();
   const todayPct = Math.min(100, Math.round((me.todayPoints / me.dailyCap) * 100));
   const wardRank = lb.wards.findIndex((w) => w.id === me.ward) + 1;
@@ -39,7 +39,7 @@ export async function render(root) {
           const it = itemById(d.itemId);
           return `<div class="list-row">
               <div class="grow"><strong>${esc(it ? L(it.name) : d.itemId)}</strong>
-                <div class="small sub">${esc(timeAgo(d.t))}${d.ok ? '' : ' · ' + esc(t('rew.failed'))}</div></div>
+                <div class="small sub">${esc(timeAgo(d.t))}${d.ok ? '' : ' · ' + esc(t('rew.failed'))}${d.spot ? ' · ' + esc(t('rew.spot.' + d.spot)) : ''}</div></div>
               <b>${d.ok ? '+' + d.pts : '–'}</b>
             </div>`;
         })
@@ -64,6 +64,50 @@ export async function render(root) {
       <a class="card tint" href="#/learn" style="display:block;color:inherit;text-decoration:none">
         <strong>${esc(t('rew.quizCta', { n: rules.engagement.quizPointsPerCorrect * rules.engagement.quizQuestionsPerDay }))}</strong>
       </a>
+
+
+      <div class="card stack">
+        <div class="row spread"><h2>${esc(t('rew.challenges'))}</h2><span class="small sub">${esc(t('rew.daysLeft', { n: ch.daysLeft }))}</span></div>
+        ${ch.items
+          .map(
+            (c) => `<div class="stack" style="gap:6px">
+              <div class="row spread">
+                <div class="grow"><strong>${esc(L(c.name))}</strong>${c.scope === 'community' ? ` <span class="tag low">${esc(t('rew.community'))}</span>` : ''}
+                  <div class="small sub">${esc(L(c.desc))}</div></div>
+                ${c.claimable ? `<button class="btn small" type="button" data-claim="${esc(c.id)}">${esc(t('rew.claim'))} ${esc(t('rew.bonus', { n: c.bonus }))}</button>`
+                  : c.claimed ? `<span class="small" style="font-weight:650;color:var(--accent)">${esc(t('rew.claimed'))}</span>`
+                  : `<span class="small sub">${esc(t('rew.bonus', { n: c.bonus }))}</span>`}
+              </div>
+              <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${c.target}" aria-valuenow="${c.progress}"><i style="width:${Math.round((c.progress / c.target) * 100)}%"></i></div>
+              <div class="small sub">${c.progress} / ${c.target}</div>
+            </div>`
+          )
+          .join('')}
+      </div>
+
+      <div class="card stack">
+        <h2>${esc(t('rew.partners'))}</h2>
+        <div class="list">
+          ${partners
+            .map(
+              (p) => `<div class="list-row">
+                <div class="grow"><strong>${esc(L(p.name))}</strong><div class="small sub">${esc(p.partner)} · ${esc(t('rew.cost', { n: p.cost }))}</div></div>
+                <button class="btn small ghost" type="button" data-redeem="${esc(p.id)}" ${me.points < p.cost ? 'disabled' : ''}>${esc(t('rew.redeem'))}</button>
+              </div>`
+            )
+            .join('')}
+        </div>
+        ${me.redemptions && me.redemptions.length
+          ? `<h3 style="margin-top:8px">${esc(t('rew.vouchers'))}</h3>
+             <div class="list">${me.redemptions
+               .map((v) => {
+                 const p = partners.find((x) => x.id === v.id);
+                 return `<div class="list-row"><div class="grow"><strong>${esc(p ? L(p.name) : v.id)}</strong><div class="small sub">${esc(timeAgo(v.t))}</div></div><code style="font-weight:700">${esc(v.code)}</code></div>`;
+               })
+               .join('')}</div>
+             <p class="small sub">${esc(t('rew.voucherHelp'))}</p>`
+          : ''}
+      </div>
 
       <div class="card stack">
         <h2>${esc(t('rew.badges'))}</h2>
@@ -95,6 +139,21 @@ export async function render(root) {
       </div>
     </section>`;
 
+  const act = async (fn, okMsg) => {
+    try {
+      const res = await fn();
+      toast(okMsg(res));
+      render(root);
+    } catch (e) {
+      toast(e.message === 'not_enough_points' ? t('rew.notEnough') : t('err.generic'));
+    }
+  };
+  root.querySelectorAll('[data-claim]').forEach((b) =>
+    b.addEventListener('click', () => act(() => api.claimChallenge({ id: b.dataset.claim }), (res) => t('rew.claimedMsg', { n: res.points })))
+  );
+  root.querySelectorAll('[data-redeem]').forEach((b) =>
+    b.addEventListener('click', () => act(() => api.redeemReward({ id: b.dataset.redeem }), (res) => t('rew.redeemedMsg', { code: res.code })))
+  );
   root.querySelectorAll('[data-tab]').forEach((b) =>
     b.addEventListener('click', () => {
       tab = b.dataset.tab;

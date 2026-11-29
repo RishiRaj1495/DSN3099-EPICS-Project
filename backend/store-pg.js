@@ -3,6 +3,10 @@
 import { readFileSync } from 'node:fs';
 
 const num = (v) => (v == null ? v : Number(v));
+const rowToDrop = (d) => ({
+  id: d.id, userId: d.user_id, t: num(d.t), itemId: d.item_id, binId: d.bin_id, ward: d.ward, ok: d.ok,
+  reasons: d.reasons, pts: d.pts, hash: d.hash, distance: d.distance, spot: d.spot,
+});
 const rowToReport = (r) => ({
   id: r.id, userId: r.user_id, type: r.type, ward: r.ward, note: r.note, landmark: r.landmark,
   loc: r.loc, photo: r.photo, imageHash: r.image_hash, status: r.status, assignee: r.assignee,
@@ -36,11 +40,22 @@ export async function createPgStore(databaseUrl) {
     },
     async userDrops(userId) {
       const { rows } = await q('SELECT * FROM drops WHERE user_id=$1 ORDER BY t', [userId]);
-      return rows.map((d) => ({ id: d.id, userId: d.user_id, t: num(d.t), itemId: d.item_id, binId: d.bin_id, ward: d.ward, ok: d.ok, reasons: d.reasons, pts: d.pts, hash: d.hash, distance: d.distance }));
+      return rows.map(rowToDrop);
+    },
+    async allDrops(sinceT = 0) {
+      const { rows } = await q('SELECT * FROM drops WHERE t >= $1 ORDER BY t', [sinceT]);
+      return rows.map(rowToDrop);
+    },
+    async getDrop(id) {
+      const { rows } = await q('SELECT * FROM drops WHERE id=$1', [id]);
+      return rows[0] ? rowToDrop(rows[0]) : undefined;
+    },
+    async setDropSpot(id, spot) {
+      await q('UPDATE drops SET spot=$2 WHERE id=$1', [id, spot]);
     },
     async addDrop(d) {
-      await q('INSERT INTO drops (id,user_id,t,item_id,bin_id,ward,ok,reasons,pts,hash,distance) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
-        [d.id, d.userId, d.t, d.itemId, d.binId, d.ward, d.ok, JSON.stringify(d.reasons), d.pts, d.hash, d.distance == null ? null : Math.round(d.distance)]);
+      await q('INSERT INTO drops (id,user_id,t,item_id,bin_id,ward,ok,reasons,pts,hash,distance,spot) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
+        [d.id, d.userId, d.t, d.itemId, d.binId, d.ward, d.ok, JSON.stringify(d.reasons), d.pts, d.hash, d.distance == null ? null : Math.round(d.distance), d.spot || null]);
     },
     async allReports() {
       const { rows } = await q('SELECT * FROM reports ORDER BY created_at DESC');

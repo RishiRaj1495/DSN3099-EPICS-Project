@@ -1,6 +1,6 @@
 # SortRight: AR Waste Segregation & Citizen Engagement Platform
 
-An installable, mobile-first web app (PWA). Point the camera at a piece of waste and the app overlays the right bin colour, the category and a one-line reason. Citizens confirm the drop by scanning a bin QR, earn points, keep streaks, report overflowing bins, and learn. Authorities get a dashboard (segregation rate, hotspot map, report queue) in the same app.
+An installable, mobile-first web app (PWA). Point the camera at a piece of waste and the app overlays the right bin colour, the category and a one-line reason. Citizens confirm the drop by scanning a bin QR, earn points and streaks, complete weekly and campus-wide challenges, redeem partner rewards, report overflowing bins, and learn. Authorities get a dashboard (segregation rate, hotspot map, report queue) in the same app.
 
 It runs out of the box with **no build step, no backend and no API keys**: data lives in the browser (`localStorage`) with realistic sample data. A reference backend (Node + optional PostgreSQL) is included for when you want shared data.
 
@@ -34,7 +34,8 @@ First scan downloads the AI model (about 5 MB, once; then cached for offline use
 2. Tap **Drop it: scan bin QR**. On a laptop you cannot be at a real bin, so open the gear icon and keep **Demo mode** on (it simulates your position near the sample bins).
 3. Type `BIN-A-G1` (or tap a sample chip) and press Check. You get points and a streak.
 4. Try the battery in the same green bin to see the wrong-bin tip with no points.
-5. Open the gear icon, then **Authority dashboard**. PIN: `1234` (change it in `public/config.js`).
+5. *Rewards* tab: weekly challenges (claim a bonus when one is complete) and partner rewards (redeem for a voucher code once you have enough points).
+6. Open the gear icon, then **Authority dashboard**. PIN: `1234` (change it in `public/config.js`). Try **Sample a random drop** under *Random spot checks*, then Pass or Fail it. A failed check removes that drop's points.
 
 Run the tests: `npm test`.
 
@@ -98,7 +99,7 @@ node server.js                      # creates tables from backend/schema.sql on 
 ```
 See `backend/.env.example`. The server runs the **same shared rule files** as the browser (`public/src/shared/`): geofence, wrong bin, duplicate photo (perceptual hash), same-item cooldown, too-fast drops, daily point cap, report duplicate detection, status transitions. Rules are enforced server-side, so a modified client cannot cheat.
 
-Endpoints: `GET /health /bins /wards /me /drops /leaderboard /quiz /reports/mine`, `PATCH /me`, `POST /drops /quiz/answer /reports /admin/login`, `GET /admin/overview /admin/reports`, `PATCH /admin/reports/:id`.
+Endpoints: `GET /health /bins /wards /me /drops /leaderboard /quiz /challenges /reports/mine`, `PATCH /me`, `POST /drops /quiz/answer /challenges/claim /redeem /reports /admin/login`, `GET /admin/overview /admin/reports /admin/spotchecks`, `PATCH /admin/reports/:id /admin/spotchecks/:id`, `POST /admin/spotchecks/sample`.
 
 **Using Supabase or Firebase instead:** create a new adapter (copy `rest.js`, keep the same method names) and map each method to your tables or functions. Put the fraud check in an Edge Function / Cloud Function by importing `public/src/shared/fraud.js`, and never trust the client's points. Then register it in `public/src/services/index.js`.
 
@@ -116,6 +117,8 @@ Endpoints: `GET /health /bins /wards /me /drops /leaderboard /quiz /reports/mine
 | Bin colours and categories | `rules.json` > `bins`, `categories` |
 | Fraud thresholds (daily cap 60, cooldown 180 s, geofence 40 m, ...) | `rules.json` > `engagement` |
 | Report duplicate radius / photo similarity | `rules.json` > `reports` |
+| Share of verified drops that are automatically spot-checked (default 10%) | `rules.json` > `engagement.spotCheckRate` |
+| Weekly challenges (personal and campus-wide), partner rewards and their point costs | `public/data/seed.json` > `challenges`, `partnerRewards` |
 | Wards, bins (coordinates, QR ids), tips, quiz | `public/data/seed.json` |
 | Admin PIN, backend choice, model | `public/config.js` |
 | Add a language | add a dictionary in `src/strings.js` and `{xx}` fields in `rules.json` / `seed.json` |
@@ -125,6 +128,8 @@ After changing files in `public/`, bump `VERSION` in `public/sw.js` so installed
 ## Notes and known limits
 
 - **Offline:** the app shell, rules and data are cached; the first scan needs internet once to fetch the model. Map tiles need internet (the dashboard falls back to a simple offline map).
+- **Challenges** reset every Monday. The campus-wide goal counts all correct drops this week from the daily statistics (sample history plus real drops). **Partner rewards** are demo vouchers: connect real partners and a redemption check before you promise anything to users.
+- **Spot checks** here are a review queue: an authority marks a flagged drop as passed or failed. It does not ask citizens for a photo.
 - **Demo data** in `local` mode is per browser. Use Settings > Reset to start over.
 - **Perceptual photo hash** catches the same photo submitted twice, not a clever re-shot of the same object. Treat it as one signal among several.
 - **GPS accuracy** indoors can be 20-50 m; the geofence allows for reported accuracy (`maxAccuracySlackMeters`).

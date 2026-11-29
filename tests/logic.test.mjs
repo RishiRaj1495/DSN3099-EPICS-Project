@@ -7,6 +7,7 @@ import { validateDrop } from '../public/src/shared/fraud.js';
 import { findDuplicate, canTransition } from '../public/src/shared/reports.js';
 import { updateStreak, liveStreak, computeBadges, wardRisk } from '../public/src/shared/engagement.js';
 import { dayKey, haversine, hamming } from '../public/src/shared/util.js';
+import { challengeProgress, weekStart, weekKey, redeemCode, redemptions, claimKind } from '../public/src/shared/challenges.js';
 
 const rules = JSON.parse(fs.readFileSync(new URL('../public/rules.json', import.meta.url)));
 const seed = JSON.parse(fs.readFileSync(new URL('../public/data/seed.json', import.meta.url)));
@@ -133,4 +134,56 @@ test('helpers: haversine and hamming', () => {
   assert.ok(Math.abs(haversine({ lat: 0, lng: 0 }, { lat: 0, lng: 1 }) - 111195) < 200);
   assert.equal(hamming('ff', 'f0'), 4);
   assert.equal(hamming('ff', 'fff'), 64);
+});
+
+test('weeks start on Monday', () => {
+  const wed = new Date('2026-11-25T15:00:00').getTime();
+  assert.equal(weekStart(wed).getDay(), 1);
+  assert.equal(weekKey(wed), '2026-11-23');
+  assert.equal(weekKey(new Date('2026-11-29T23:00:00').getTime()), '2026-11-23'); // Sunday
+  assert.equal(weekKey(new Date('2026-11-30T00:10:00').getTime()), '2026-11-30'); // next Monday
+});
+
+test('challenge progress: personal, special, reports, community and claim rules', () => {
+  const now = new Date('2026-11-25T12:00:00').getTime();
+  const defs = seed.challenges;
+  const cat = (id) => rules.items.find((i) => i.id === id)?.category;
+  const drop = (id, daysAgo, extra = {}) => ({ t: now - daysAgo * 864e5, itemId: id, ok: true, ...extra });
+  const base = { now, userId: 'u1', reports: [], categoryOf: cat, campusOk: 100, ledger: [] };
+  const get = (res, id) => res.find((c) => c.id === id);
+
+  let r = challengeProgress(defs, { ...base, drops: [drop('banana_peel', 0), drop('battery', 1), drop('battery', 1.1), drop('eggshell', 6)] });
+  assert.equal(get(r, 'week-sorter').progress, 3); // the 6-days-ago drop is last week
+  assert.equal(get(r, 'week-hazard').progress, 2);
+  assert.equal(get(r, 'week-hazard').claimable, true);
+  assert.equal(get(r, 'week-sorter').claimable, false);
+  assert.equal(get(r, 'campus-goal').done, false);
+
+  // failed spot checks and failed drops do not count
+  r = challengeProgress(defs, { ...base, drops: [drop('battery', 0, { spot: 'failed' }), drop('battery', 0, { ok: false })] });
+  assert.equal(get(r, 'week-hazard').progress, 0);
+
+  // reports count only mine, this week
+  r = challengeProgress(defs, { ...base, drops: [], reports: [{ userId: 'u1', createdAt: now - 3600e3 }, { userId: 'u2', createdAt: now }] });
+  assert.equal(get(r, 'week-reporter').done, true);
+
+  // community goal: done but needs at least one own drop to claim; claimed once
+  const goal = defs.find((c) => c.id === 'campus-goal').target;
+  r = challengeProgress(defs, { ...base, campusOk: goal + 5, drops: [] });
+  assert.equal(get(r, 'campus-goal').done, true);
+  assert.equal(get(r, 'campus-goal').claimable, false);
+  r = challengeProgress(defs, { ...base, campusOk: goal + 5, drops: [drop('eggshell', 0)] });
+  assert.equal(get(r, 'campus-goal').claimable, true);
+  r = challengeProgress(defs, { ...base, campusOk: goal + 5, drops: [drop('eggshell', 0)], ledger: [{ kind: claimKind('campus-goal', weekKey(now)) }] });
+  assert.equal(get(r, 'campus-goal').claimed, true);
+  assert.equal(get(r, 'campus-goal').claimable, false);
+});
+
+test('voucher codes are stable per redemption and listed from the ledger', () => {
+  const a = redeemCode('u1', 1000, 'sapling');
+  assert.match(a, /^SR-[0-9A-Z]{6}$/);
+  assert.equal(a, redeemCode('u1', 1000, 'sapling'));
+  assert.notEqual(a, redeemCode('u1', 1001, 'sapling'));
+  const list = redemptions('u1', [{ kind: 'quiz', t: 1, pts: 5 }, { kind: 'redeem:sapling', t: 1000, pts: -200 }]);
+  assert.deepEqual(list, [{ id: 'sapling', t: 1000, cost: 200, code: a }]);
 });

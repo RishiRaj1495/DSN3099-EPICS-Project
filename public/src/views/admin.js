@@ -4,6 +4,7 @@ import { api } from '../services/index.js';
 import { loadScript, loadStyle } from '../loader.js';
 import { t, L, getLang } from '../i18n.js';
 import { esc, pct, timeAgo, toast } from '../ui.js';
+import { itemById } from '../rules.js';
 
 const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
 const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
@@ -96,6 +97,14 @@ async function renderDash() {
 
       <div class="card stack">
         <div class="row spread">
+          <div><h2>${esc(t('adm.spot'))}</h2><p class="small sub">${esc(t('adm.spotDesc'))}</p></div>
+          <button class="btn ghost small" id="spotSample" type="button">${esc(t('adm.spotSample'))}</button>
+        </div>
+        <div id="spots" class="list"></div>
+      </div>
+
+      <div class="card stack">
+        <div class="row spread">
           <h2>${esc(t('adm.queue'))}</h2>
           <button class="btn ghost small" id="csv" type="button">${esc(t('adm.export'))}</button>
         </div>
@@ -109,8 +118,52 @@ async function renderDash() {
     renderLogin();
   });
   root.querySelector('#csv').addEventListener('click', exportCsv);
+  root.querySelector('#spotSample').addEventListener('click', async () => {
+    try {
+      const r = await api.adminSampleSpotCheck();
+      if (r.none) toast(t('adm.spotNone'));
+      await paintSpots();
+    } catch (e) {
+      console.warn(e);
+      toast(t('err.generic'));
+    }
+  });
+  root.querySelector('#spots').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-spot]');
+    if (!b) return;
+    try {
+      await api.adminResolveSpotCheck(b.dataset.id, b.dataset.spot);
+      await paintSpots();
+    } catch (err) {
+      console.warn(err);
+      toast(t('err.generic'));
+    }
+  });
+  await paintSpots();
   await buildFilters();
   await refresh();
+}
+
+async function paintSpots() {
+  const box = root && root.querySelector('#spots');
+  if (!box) return;
+  const rows = await api.adminListSpotChecks();
+  box.innerHTML = rows.length
+    ? rows
+        .slice(0, 8)
+        .map((d) => {
+          const it = itemById(d.itemId);
+          return `<div class="list-row">
+            <div class="grow"><strong>${esc(it ? L(it.name) : d.itemId)}</strong>
+              <div class="small sub">${esc(d.binId)} · ${esc(timeAgo(d.t))} · +${d.pts} · <span class="tag ${d.spot === 'failed' ? 'high' : d.spot === 'passed' ? 'low' : 'medium'}">${esc(t('adm.spot.' + d.spot))}</span></div></div>
+            ${d.spot === 'pending'
+              ? `<button class="btn small" type="button" data-spot="passed" data-id="${esc(d.id)}">${esc(t('adm.spotPass'))}</button>
+                 <button class="btn small danger" type="button" data-spot="failed" data-id="${esc(d.id)}">${esc(t('adm.spotFail'))}</button>`
+              : ''}
+          </div>`;
+        })
+        .join('')
+    : `<p class="small sub">${esc(t('adm.spotEmpty'))}</p>`;
 }
 
 async function buildFilters() {

@@ -130,3 +130,20 @@ test('manifest.json is installable (name, start_url, 192 and 512 icons that exis
     assert.ok(fs.existsSync(path.join(pub, icon.src)), `${icon.src} missing`);
   }
 });
+
+test('seed.json: challenges and partner rewards are well-formed', () => {
+  const metrics = ['ok_drops', 'special_drops', 'reports', 'campus_ok'];
+  const ids = new Set();
+  for (const c of seed.challenges) {
+    assert.ok(!ids.has(c.id)); ids.add(c.id);
+    assert.ok(metrics.includes(c.metric), `challenge ${c.id} metric`);
+    assert.ok(['personal', 'community'].includes(c.scope));
+    assert.ok(c.target > 0 && c.bonus > 0);
+    assert.ok(c.name.en && c.name.hi && c.desc.en && c.desc.hi);
+  }
+  assert.ok(seed.challenges.some((c) => c.scope === 'community'));
+  for (const r of seed.partnerRewards) {
+    assert.ok(r.id && r.partner && r.cost > 0 && r.name.en && r.name.hi);
+  }
+  assert.ok(rules.engagement.spotCheckRate > 0 && rules.engagement.spotCheckRate < 1);
+});

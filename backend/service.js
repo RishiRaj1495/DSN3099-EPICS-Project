@@ -4,6 +4,7 @@ import { validateDrop } from '../public/src/shared/fraud.js';
 import { computeBadges, updateStreak, liveStreak, wardRisk } from '../public/src/shared/engagement.js';
 import { findDuplicate, canTransition, OPEN_STATUSES } from '../public/src/shared/reports.js';
 import { dayKey, mulberry32, clamp } from '../public/src/shared/util.js';
+import { challengeProgress, weekKey, daysLeftInWeek, claimKind, redeemCode, redemptions } from '../public/src/shared/challenges.js';
 
 const SPECIAL = ['ewaste', 'hazardous', 'domestic_hazardous'];
 
@@ -11,7 +12,7 @@ export class HttpError extends Error {
   constructor(status, code) { super(code); this.status = status; }
 }
 
-export function createService({ store, rules, seed }) {
+export function createService({ store, rules, seed, random = Math.random }) {
   const itemOf = (id) => rules.items.find((i) => i.id === id);
   const lastDays = (n) => Array.from({ length: n }, (_, i) => dayKey(Date.now() - (n - 1 - i) * 864e5));
 
@@ -68,6 +69,7 @@ export function createService({ store, rules, seed }) {
         capReached: Object.values(perDay).some((v) => v >= rules.engagement.dailyPointCap),
       }),
       counts: { drops: ok.length, reports: myReports, quizCorrect },
+      redemptions: redemptions(userId, ledger),
     };
   }
 
@@ -109,9 +111,11 @@ export function createService({ store, rules, seed }) {
       const cleanLoc = loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) ? { lat: loc.lat, lng: loc.lng, accuracy: Number(loc.accuracy) || 0 } : null;
       const v = validateDrop({ now, item, bin, rules, history, imageHash, loc: cleanLoc });
 
+      const spot = v.ok && random() < (rules.engagement.spotCheckRate || 0) ? 'pending' : null;
       await store.addDrop({
         id: crypto.randomUUID(), userId, t: now, itemId, binId, ward: bin ? bin.ward : user.ward,
         ok: v.ok, reasons: v.reasons, pts: v.points, hash: imageHash, distance: v.distance,
+        spot: spot,
       });
       if (v.ok) { user.streak = updateStreak(user.streak, now); await store.saveUser(user); }
       if (item && bin) await store.bumpDaily(dayKey(now), bin.ward, !v.reasons.includes('wrong_bin'));
@@ -121,7 +125,7 @@ export function createService({ store, rules, seed }) {
         ok: v.ok, reasons: v.reasons, points: v.points, distance: v.distance,
         expectedBin: item ? rules.categories[item.category].bin : null,
         actualBin: bin ? bin.color : null,
-        streak: me.streak.count, newBadges: me.badges.filter((b) => !before.includes(b)), me,
+        streak: me.streak.count, newBadges: me.badges.filter((b) => !before.includes(b)), spotCheck: spot === 'pending', me,
       };
     },
 
@@ -198,6 +202,62 @@ export function createService({ store, rules, seed }) {
         await store.addLedger({ userId, t: now, kind: 'report', pts: points });
       }
       return { ok: true, report, points, me: await buildMe(userId) };
+    },
+
+    async getChallenges(userId) {
+      const now = Date.now();
+      const wk = weekKey(now);
+      const [drops, reports, ledger, daily] = await Promise.all([store.userDrops(userId), store.allReports(), store.ledger(userId), store.dailyRows(wk)]);
+      const items = challengeProgress(seed.challenges, {
+        now, userId, drops, reports, ledger,
+        categoryOf: (id) => itemOf(id)?.category,
+        campusOk: daily.filter((r) => r.date >= wk).reduce((a, r) => a + r.ok, 0),
+      });
+      return { week: wk, daysLeft: daysLeftInWeek(now), items };
+    },
+
+    async claimChallenge(userId, { id } = {}) {
+      const { week, items } = await this.getChallenges(userId);
+      const c = items.find((x) => x.id === id);
+      if (!c) throw new HttpError(404, 'not_found');
+      if (c.claimed) throw new HttpError(409, 'already_claimed');
+      if (!c.claimable) throw new HttpError(409, 'not_complete');
+      await store.addLedger({ userId, t: Date.now(), kind: claimKind(id, week), pts: c.bonus });
+      return { ok: true, points: c.bonus, me: await buildMe(userId) };
+    },
+
+    async redeemReward(userId, { id } = {}) {
+      const r = seed.partnerRewards.find((x) => x.id === id);
+      if (!r) throw new HttpError(404, 'not_found');
+      if ((await buildMe(userId)).points < r.cost) throw new HttpError(409, 'not_enough_points');
+      const t = Date.now();
+      await store.addLedger({ userId, t, kind: 'redeem:' + id, pts: -r.cost });
+      return { ok: true, code: redeemCode(userId, t, id), me: await buildMe(userId) };
+    },
+
+    async adminListSpotChecks() {
+      return (await store.allDrops(0))
+        .filter((d) => d.spot)
+        .map((d) => ({ id: d.id, t: d.t, itemId: d.itemId, binId: d.binId, ward: d.ward, pts: d.pts, spot: d.spot }))
+        .sort((a, b) => b.t - a.t);
+    },
+
+    async adminSampleSpotCheck() {
+      const pool = (await store.allDrops(Date.now() - 7 * 864e5)).filter((d) => d.ok && !d.spot);
+      if (!pool.length) return { none: true };
+      const d = pool[Math.floor(random() * pool.length)];
+      await store.setDropSpot(d.id, 'pending');
+      return { id: d.id };
+    },
+
+    async adminResolveSpotCheck(id, result) {
+      const d = await store.getDrop(id);
+      if (!d) throw new HttpError(404, 'not_found');
+      if (d.spot !== 'pending') throw new HttpError(409, 'not_pending');
+      if (result !== 'passed' && result !== 'failed') throw new HttpError(400, 'bad_result');
+      await store.setDropSpot(id, result);
+      if (result === 'failed' && d.pts) await store.addLedger({ userId: d.userId, t: Date.now(), kind: 'spot_fail:' + d.id, pts: -d.pts });
+      return { ok: true };
     },
 
     async adminOverview() {

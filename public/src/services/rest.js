@@ -82,6 +82,12 @@ const api = {
   getLeaderboard: () => call('/leaderboard'),
   getQuiz: () => call('/quiz'),
   answerQuiz: (p) => call('/quiz/answer', { method: 'POST', body: p }),
+  getChallenges: () => call('/challenges'),
+  claimChallenge: (p) => call('/challenges/claim', { method: 'POST', body: p }),
+  async getPartnerRewards() {
+    return (await loadSeed()).partnerRewards;
+  },
+  redeemReward: (p) => call('/redeem', { method: 'POST', body: p }),
   listMyReports: () => call('/reports/mine'),
   submitReport: (p) => call('/reports', { method: 'POST', body: p }),
 
@@ -93,6 +99,9 @@ const api = {
   isAdminAuthed: () => !!sessionStorage.getItem(TOKEN_KEY),
   adminLogout: () => sessionStorage.removeItem(TOKEN_KEY),
   adminOverview: () => call('/admin/overview', { admin: true }),
+  adminListSpotChecks: () => call('/admin/spotchecks', { admin: true }),
+  adminSampleSpotCheck: () => call('/admin/spotchecks/sample', { method: 'POST', body: {}, admin: true }),
+  adminResolveSpotCheck: (id, result) => call('/admin/spotchecks/' + encodeURIComponent(id), { method: 'PATCH', body: { result }, admin: true }),
   adminListReports: (f) => call('/admin/reports' + qs(f), { admin: true }),
   adminUpdateReport: (id, patch) => call('/admin/reports/' + encodeURIComponent(id), { method: 'PATCH', body: patch, admin: true }),
 
