@@ -1,0 +1,10 @@
+{
+  "name": "sortright-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reference REST API for SortRight (memory store by default, PostgreSQL when DATABASE_URL is set).",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "pg": "^8.11.0" },
+  "engines": { "node": ">=18" }
+}

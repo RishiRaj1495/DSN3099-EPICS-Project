@@ -1,0 +1,17 @@
+{
+  "name": "sortright",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AR Waste Segregation & Citizen Engagement Platform: installable PWA with on-device AI, bin QR checks, rewards, reporting and an authority dashboard.",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "start:https": "node scripts/serve.js --https",
+    "test": "node --test tests/*.test.mjs",
+    "api": "node backend/server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}

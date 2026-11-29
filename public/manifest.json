@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "SortRight: AR waste segregation",
+  "short_name": "SortRight",
+  "description": "Point your camera at waste to see which bin it goes in. Earn points, report problems, help your campus or ward segregate better.",
+  "start_url": "./#/scan",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "lang": "en",
+  "categories": ["utilities", "education", "lifestyle"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Scan waste", "url": "./#/scan", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Report a problem", "url": "./#/report", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

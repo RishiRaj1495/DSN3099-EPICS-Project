@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SortRight: bin QR codes</title>
+  <style>
+    body { font-family: Inter, system-ui, sans-serif; margin: 0; padding: 24px; color: #101418; background: #fff; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    p.note { margin: 0 0 20px; color: #4a5560; max-width: 60ch; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+    .tag { border: 2px solid #101418; border-radius: 12px; padding: 14px; text-align: center; break-inside: avoid; }
+    .band { height: 14px; border-radius: 6px; margin-bottom: 10px; }
+    .tag img { width: 160px; height: 160px; image-rendering: pixelated; }
+    .id { font-weight: 700; font-size: 18px; margin-top: 6px; }
+    .name { color: #4a5560; font-size: 14px; }
+    @media print { p.note, button { display: none; } body { padding: 0; } }
+    button { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #14663c; background: #14663c; color: #fff; font-weight: 650; cursor: pointer; margin-bottom: 20px; }
+  </style>
+</head>
+<body>
+  <h1>Bin QR codes</h1>
+  <p class="note">Print these and stick one on each physical bin. The text inside each code is <code>SORTRIGHT:BIN:&lt;id&gt;</code>. To test on a phone, open this page on a laptop and scan a code from the app's "Scan bin QR" screen. Edit the bins in <code>data/seed.json</code>. Needs internet to draw the codes.</p>
+  <button onclick="window.print()">Print</button>
+  <div class="grid" id="grid"></div>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script>
+    (async () => {
+      const [seed, rules] = await Promise.all([fetch('data/seed.json').then((r) => r.json()), fetch('rules.json').then((r) => r.json())]);
+      const grid = document.getElementById('grid');
+      if (typeof qrcode !== 'function') {
+        grid.textContent = 'Could not load the QR library. Check your internet connection.';
+        return;
+      }
+      for (const b of seed.bins) {
+        const qr = qrcode(0, 'M');
+        qr.addData('SORTRIGHT:BIN:' + b.id);
+        qr.make();
+        const card = document.createElement('div');
+        card.className = 'tag';
+        const band = document.createElement('div');
+        band.className = 'band';
+        band.style.background = rules.bins[b.color].hex;
+        const img = document.createElement('img');
+        img.alt = 'QR code for ' + b.id;
+        img.src = qr.createDataURL(6, 2);
+        const id = document.createElement('div');
+        id.className = 'id';
+        id.textContent = b.id;
+        const name = document.createElement('div');
+        name.className = 'name';
+        name.textContent = rules.bins[b.color].name.en + ' · ' + b.name.en;
+        card.append(band, img, id, name);
+        grid.appendChild(card);
+      }
+    })();
+  </script>
+</body>
+</html>

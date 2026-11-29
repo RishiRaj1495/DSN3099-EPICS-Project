@@ -1,0 +1,71 @@
+{
+  "_help": "Sample pilot data for the demo. Replace wards, bins and coordinates with your own campus or city wards. Bin ids are the text inside each bin's QR code (SORTRIGHT:BIN:<id>).",
+  "campus": { "name": { "en": "Demo Campus", "hi": "डेमो परिसर" }, "center": [23.077, 76.851] },
+  "wards": [
+    { "id": "block-a",    "name": { "en": "Block A",     "hi": "ब्लॉक A" },      "lat": 23.0778, "lng": 76.8502, "baseRate": 0.86, "basePoints": 1240 },
+    { "id": "block-b",    "name": { "en": "Block B",     "hi": "ब्लॉक B" },      "lat": 23.0772, "lng": 76.8521, "baseRate": 0.79, "basePoints": 1010 },
+    { "id": "block-c",    "name": { "en": "Block C",     "hi": "ब्लॉक C" },      "lat": 23.0763, "lng": 76.8512, "baseRate": 0.66, "basePoints": 760 },
+    { "id": "hostel",     "name": { "en": "Hostel Zone", "hi": "हॉस्टल क्षेत्र" }, "lat": 23.0757, "lng": 76.8497, "baseRate": 0.72, "basePoints": 1385 },
+    { "id": "food-court", "name": { "en": "Food Court",  "hi": "फ़ूड कोर्ट" },    "lat": 23.0768, "lng": 76.8529, "baseRate": 0.61, "basePoints": 890 },
+    { "id": "library",    "name": { "en": "Library",     "hi": "पुस्तकालय" },    "lat": 23.0784, "lng": 76.8514, "baseRate": 0.9,  "basePoints": 640 }
+  ],
+  "bins": [
+    { "id": "BIN-A-G1", "ward": "block-a",    "color": "green",  "name": { "en": "Block A entrance",   "hi": "ब्लॉक A प्रवेश" },        "lat": 23.07782, "lng": 76.85024, "radius": 40 },
+    { "id": "BIN-A-B1", "ward": "block-a",    "color": "blue",   "name": { "en": "Block A entrance",   "hi": "ब्लॉक A प्रवेश" },        "lat": 23.07784, "lng": 76.85028, "radius": 40 },
+    { "id": "BIN-B-G1", "ward": "block-b",    "color": "green",  "name": { "en": "Block B corridor",   "hi": "ब्लॉक B गलियारा" },       "lat": 23.07722, "lng": 76.85212, "radius": 40 },
+    { "id": "BIN-B-B1", "ward": "block-b",    "color": "blue",   "name": { "en": "Block B corridor",   "hi": "ब्लॉक B गलियारा" },       "lat": 23.07724, "lng": 76.85216, "radius": 40 },
+    { "id": "BIN-C-G1", "ward": "block-c",    "color": "green",  "name": { "en": "Block C lobby",      "hi": "ब्लॉक C लॉबी" },          "lat": 23.07632, "lng": 76.85122, "radius": 40 },
+    { "id": "BIN-C-B1", "ward": "block-c",    "color": "blue",   "name": { "en": "Block C lobby",      "hi": "ब्लॉक C लॉबी" },          "lat": 23.07634, "lng": 76.85126, "radius": 40 },
+    { "id": "BIN-C-K1", "ward": "block-c",    "color": "black",  "name": { "en": "Block C washroom",   "hi": "ब्लॉक C शौचालय" },        "lat": 23.07628, "lng": 76.85118, "radius": 40 },
+    { "id": "BIN-H-G1", "ward": "hostel",     "color": "green",  "name": { "en": "Hostel gate",        "hi": "हॉस्टल गेट" },            "lat": 23.07572, "lng": 76.84972, "radius": 40 },
+    { "id": "BIN-H-B1", "ward": "hostel",     "color": "blue",   "name": { "en": "Hostel gate",        "hi": "हॉस्टल गेट" },            "lat": 23.07574, "lng": 76.84976, "radius": 40 },
+    { "id": "BIN-H-R1", "ward": "hostel",     "color": "red",    "name": { "en": "Hostel hazardous point", "hi": "हॉस्टल खतरनाक कचरा केंद्र" }, "lat": 23.07568, "lng": 76.84968, "radius": 40 },
+    { "id": "BIN-F-G1", "ward": "food-court", "color": "green",  "name": { "en": "Food court exit",    "hi": "फ़ूड कोर्ट निकास" },      "lat": 23.07682, "lng": 76.85292, "radius": 40 },
+    { "id": "BIN-F-B1", "ward": "food-court", "color": "blue",   "name": { "en": "Food court exit",    "hi": "फ़ूड कोर्ट निकास" },      "lat": 23.07684, "lng": 76.85296, "radius": 40 },
+    { "id": "BIN-L-B1", "ward": "library",    "color": "blue",   "name": { "en": "Library foyer",      "hi": "पुस्तकालय फ़ॉयर" },       "lat": 23.07842, "lng": 76.85142, "radius": 40 },
+    { "id": "BIN-L-P1", "ward": "library",    "color": "purple", "name": { "en": "Library e-waste point", "hi": "पुस्तकालय ई-कचरा केंद्र" }, "lat": 23.07838, "lng": 76.85138, "radius": 40 }
+  ],
+  "people": [
+    { "name": "Aarav S.",  "ward": "block-a",    "points": 410 },
+    { "name": "Diya M.",   "ward": "library",    "points": 385 },
+    { "name": "Kabir R.",  "ward": "hostel",     "points": 350 },
+    { "name": "Meera P.",  "ward": "block-b",    "points": 322 },
+    { "name": "Ishaan T.", "ward": "block-a",    "points": 301 },
+    { "name": "Anaya K.",  "ward": "food-court", "points": 268 },
+    { "name": "Rohan D.",  "ward": "block-c",    "points": 240 },
+    { "name": "Sana V.",   "ward": "hostel",     "points": 215 }
+  ],
+  "reports": [
+    { "id": "R-101", "type": "overflow", "ward": "food-court", "note": "Green bin overflowing after lunch", "landmark": "Food court exit", "lat": 23.07683, "lng": 76.85294, "hoursAgo": 30, "status": "In Review", "assignee": "team-a", "supporters": 4 },
+    { "id": "R-102", "type": "dumping",  "ward": "block-c",    "note": "Mixed waste dumped behind the lobby", "landmark": "Behind Block C lobby", "lat": 23.07622, "lng": 76.85131, "hoursAgo": 12, "status": "Submitted", "assignee": null, "supporters": 2 },
+    { "id": "R-103", "type": "overflow", "ward": "hostel",     "note": "Blue bin full since morning", "landmark": "Hostel gate", "lat": 23.07575, "lng": 76.84978, "hoursAgo": 55, "status": "Resolved", "assignee": "team-b", "supporters": 1 },
+    { "id": "R-104", "type": "overflow", "ward": "block-b",    "note": "Corridor bin not emptied", "landmark": "Block B corridor", "lat": 23.07726, "lng": 76.85219, "hoursAgo": 5, "status": "Submitted", "assignee": null, "supporters": 1 },
+    { "id": "R-105", "type": "dumping",  "ward": "food-court", "note": "Construction debris near parking", "landmark": "Food court parking", "lat": 23.07671, "lng": 76.85311, "hoursAgo": 20, "status": "In Review", "assignee": "team-c", "supporters": 3 }
+  ],
+  "tips": [
+    { "en": "Rinse bottles and cans quickly. Clean recyclables are the ones that actually get recycled.", "hi": "बोतल और कैन को जल्दी से धो लें। साफ़ चीज़ें ही असल में रीसायकल होती हैं।" },
+    { "en": "Keep wet and dry waste apart from the start. Mixing them makes both harder to recycle.", "hi": "गीला और सूखा कचरा शुरू से अलग रखें। मिलाने पर दोनों का रीसायकल कठिन हो जाता है।" },
+    { "en": "Never put batteries or tube lights in a normal bin. Use the red hazardous point.", "hi": "बैटरी या ट्यूबलाइट को सामान्य डिब्बे में न डालें। लाल खतरनाक कचरा केंद्र में दें।" },
+    { "en": "Wrap sanitary waste in paper and hand it over separately. It protects sanitation workers.", "hi": "सैनिटरी कचरे को कागज़ में लपेटकर अलग से दें। इससे सफ़ाईकर्मी सुरक्षित रहते हैं।" },
+    { "en": "A greasy pizza box cannot be recycled. Tear off the clean lid and recycle only that.", "hi": "चिकना पिज़्ज़ा बॉक्स रीसायकल नहीं होता। साफ़ ढक्कन अलग करके सिर्फ़ वही रीसायकल करें।" },
+    { "en": "Flatten cardboard and cartons. They take less space and are easier to collect.", "hi": "गत्ते और कार्टन को चपटा करें। वे कम जगह लेते हैं और उठाना आसान होता है।" },
+    { "en": "Old phones and chargers are e-waste. Drop them at the purple e-waste point.", "hi": "पुराने फ़ोन और चार्जर ई-कचरा हैं। इन्हें बैंगनी ई-कचरा केंद्र में दें।" },
+    { "en": "Wrap broken glass in paper and write 'glass' on it before disposal.", "hi": "टूटे काँच को कागज़ में लपेटकर उस पर 'काँच' लिख दें।" },
+    { "en": "Carry a cloth bag. The best waste is the waste you never create.", "hi": "कपड़े का थैला साथ रखें। सबसे अच्छा कचरा वह है जो बनता ही नहीं।" },
+    { "en": "Kitchen peels and leaves can become compost. Keep them out of plastic bags.", "hi": "रसोई के छिलके और पत्तों से खाद बन सकती है। इन्हें पॉलिथीन में न रखें।" }
+  ],
+  "quiz": [
+    { "id": "q1",  "q": { "en": "Where does a banana peel go?", "hi": "केले का छिलका कहाँ डालें?" }, "options": [ { "en": "Green bin (wet)", "hi": "हरा डिब्बा (गीला)" }, { "en": "Blue bin (dry)", "hi": "नीला डिब्बा (सूखा)" }, { "en": "Red bin (hazardous)", "hi": "लाल डिब्बा (खतरनाक)" } ], "answer": 0, "why": { "en": "Peels are food waste, so they are wet waste.", "hi": "छिलके खाने का कचरा हैं, इसलिए गीला कचरा हैं।" } },
+    { "id": "q2",  "q": { "en": "Where should used batteries go?", "hi": "इस्तेमाल की हुई बैटरी कहाँ दें?" }, "options": [ { "en": "Green bin", "hi": "हरा डिब्बा" }, { "en": "Red hazardous point", "hi": "लाल खतरनाक कचरा केंद्र" }, { "en": "Blue bin", "hi": "नीला डिब्बा" } ], "answer": 1, "why": { "en": "Batteries leak toxic chemicals and need safe handling.", "hi": "बैटरी से ज़हरीले रसायन रिसते हैं, इन्हें सुरक्षित तरीके से संभालना होता है।" } },
+    { "id": "q3",  "q": { "en": "A greasy pizza box goes in the…", "hi": "चिकना पिज़्ज़ा बॉक्स किसमें जाएगा?" }, "options": [ { "en": "Blue bin, it is paper", "hi": "नीला डिब्बा, यह कागज़ है" }, { "en": "Green bin, it is soiled", "hi": "हरा डिब्बा, यह गंदा है" }, { "en": "Purple e-waste point", "hi": "बैंगनी ई-कचरा केंद्र" } ], "answer": 1, "why": { "en": "Grease ruins paper recycling, so soiled boxes are wet waste.", "hi": "चिकनाई से कागज़ रीसायकल नहीं होता, इसलिए गंदे डिब्बे गीला कचरा हैं।" } },
+    { "id": "q4",  "q": { "en": "How should a used sanitary pad be handled?", "hi": "इस्तेमाल किया सैनिटरी पैड कैसे दें?" }, "options": [ { "en": "Flush it", "hi": "फ़्लश कर दें" }, { "en": "Wrap it and use the black bin", "hi": "लपेटकर काले डिब्बे में डालें" }, { "en": "Put it loose in the green bin", "hi": "खुला हरे डिब्बे में डालें" } ], "answer": 1, "why": { "en": "Wrapped and separate keeps sanitation workers safe.", "hi": "लपेटकर अलग देने से सफ़ाईकर्मी सुरक्षित रहते हैं।" } },
+    { "id": "q5",  "q": { "en": "An old phone charger is…", "hi": "पुराना फ़ोन चार्जर क्या है?" }, "options": [ { "en": "Dry waste", "hi": "सूखा कचरा" }, { "en": "E-waste", "hi": "ई-कचरा" }, { "en": "Wet waste", "hi": "गीला कचरा" } ], "answer": 1, "why": { "en": "Chargers are electronics with metals worth recovering.", "hi": "चार्जर इलेक्ट्रॉनिक सामान है जिसकी धातु वापस ली जा सकती है।" } },
+    { "id": "q6",  "q": { "en": "What should you do before recycling a plastic bottle?", "hi": "प्लास्टिक की बोतल रीसायकल करने से पहले क्या करें?" }, "options": [ { "en": "Rinse it and empty it", "hi": "धोकर खाली करें" }, { "en": "Burn the label", "hi": "लेबल जला दें" }, { "en": "Fill it with soil", "hi": "उसमें मिट्टी भर दें" } ], "answer": 0, "why": { "en": "Clean bottles are accepted by recyclers.", "hi": "साफ़ बोतलें रीसाइकलर स्वीकार करते हैं।" } },
+    { "id": "q7",  "q": { "en": "Where do rinsed tetra packs go?", "hi": "धुले हुए टेट्रा पैक कहाँ जाते हैं?" }, "options": [ { "en": "Green bin", "hi": "हरा डिब्बा" }, { "en": "Blue bin (recyclable)", "hi": "नीला डिब्बा (रीसायकल)" }, { "en": "Black bin", "hi": "काला डिब्बा" } ], "answer": 1, "why": { "en": "Rinsed and flattened cartons are collected with dry recyclables.", "hi": "धुले और चपटे कार्टन सूखे रीसायकल कचरे के साथ जाते हैं।" } },
+    { "id": "q8",  "q": { "en": "Is it fine to mix wet and dry waste in one bag?", "hi": "क्या गीला और सूखा कचरा एक ही थैले में मिला सकते हैं?" }, "options": [ { "en": "Yes, it saves time", "hi": "हाँ, इससे समय बचता है" }, { "en": "No, keep them separate", "hi": "नहीं, अलग-अलग रखें" }, { "en": "Only on weekends", "hi": "सिर्फ़ छुट्टी के दिन" } ], "answer": 1, "why": { "en": "Mixing spoils recyclables and makes composting harder.", "hi": "मिलाने से रीसायकल चीज़ें खराब होती हैं और खाद बनाना कठिन हो जाता है।" } },
+    { "id": "q9",  "q": { "en": "A broken tube light contains…", "hi": "टूटी ट्यूबलाइट में क्या होता है?" }, "options": [ { "en": "Mercury, so it is hazardous", "hi": "पारा, इसलिए खतरनाक है" }, { "en": "Only plastic", "hi": "सिर्फ़ प्लास्टिक" }, { "en": "Food residue", "hi": "खाने के अवशेष" } ], "answer": 0, "why": { "en": "Tube lights and CFLs contain mercury vapour.", "hi": "ट्यूबलाइट और CFL में पारे की भाप होती है।" } },
+    { "id": "q10", "q": { "en": "How should broken glass be disposed of?", "hi": "टूटा काँच कैसे फेंकें?" }, "options": [ { "en": "Loose, in any bin", "hi": "खुला, किसी भी डिब्बे में" }, { "en": "Wrapped in paper and marked", "hi": "कागज़ में लपेटकर निशान लगाकर" }, { "en": "In the green bin", "hi": "हरे डिब्बे में" } ], "answer": 1, "why": { "en": "Wrapping protects workers from cuts.", "hi": "लपेटने से कर्मचारियों को चोट नहीं लगती।" } },
+    { "id": "q11", "q": { "en": "Why do we segregate waste at source?", "hi": "हम स्रोत पर ही कचरा अलग क्यों करते हैं?" }, "options": [ { "en": "So more waste can be recycled or composted", "hi": "ताकि ज़्यादा कचरा रीसायकल या खाद बन सके" }, { "en": "To make bins look colourful", "hi": "ताकि डिब्बे रंगीन दिखें" }, { "en": "It makes no difference", "hi": "इससे कोई फ़र्क नहीं पड़ता" } ], "answer": 0, "why": { "en": "Clean, separate streams are what recyclers and composters can use.", "hi": "साफ़ और अलग-अलग कचरा ही रीसाइकलर और खाद बनाने वाले इस्तेमाल कर पाते हैं।" } },
+    { "id": "q12", "q": { "en": "A paper tea cup usually goes in…", "hi": "कागज़ का चाय का कप आमतौर पर कहाँ जाता है?" }, "options": [ { "en": "Dry waste, it has a plastic lining", "hi": "सूखा कचरा, इसमें प्लास्टिक की परत होती है" }, { "en": "Green bin", "hi": "हरा डिब्बा" }, { "en": "Purple e-waste point", "hi": "बैंगनी ई-कचरा केंद्र" } ], "answer": 0, "why": { "en": "The thin plastic lining stops it from being recycled as paper.", "hi": "पतली प्लास्टिक परत के कारण यह कागज़ की तरह रीसायकल नहीं होता।" } }
+  ]
+}
