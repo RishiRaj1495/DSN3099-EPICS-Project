@@ -562,7 +562,7 @@ const api = {
     const prompt =
       'Classify the main waste item in this photo (including Nirma/detergent wrappers, cream tubes, perfume bottles, pens, boxes, chairs, food, electronics, hazardous items) as JSON with keys: itemName, itemNameHi, material (organic_food|paper_cardboard|rigid_plastic|mlp_wrapper_film|glass|metal|cosmetic_composite|ewaste|hazardous_chemical|bulky_furniture|mixed_other), condition (clean_dry|food_soiled_wet|liquid_left|broken_sharp|intact), wasteCategory (wet|dry|recyclable|ewaste|hazardous|domestic_hazardous), matchedItemId (closest id from list or empty string: ' +
       itemList +
-      '), confidence (0..1), reasonEn, reasonHi, heatmapFocus.';
+      '), confidence (0..1), reasonEn, reasonHi, heatmapFocus, box_2d ([ymin,xmin,ymax,xmax] 0..1000), and optional itemsDetected array (up to 5 objects with same keys).';
 
     const gRes = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
@@ -583,31 +583,36 @@ const api = {
     }
     const raw = JSON.parse(gData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
     const ids = new Set(r.items.map((i) => i.id));
-    let catKey = r.categories[raw.wasteCategory] ? raw.wasteCategory : 'dry';
-    if (raw.material === 'organic_food' || (raw.material === 'paper_cardboard' && raw.condition === 'food_soiled_wet')) catKey = 'wet';
     const catFb = { wet: 'material_wet_food', dry: 'material_dry_plastic', recyclable: 'material_dry_paper', ewaste: 'material_ewaste', hazardous: 'material_hazardous', domestic_hazardous: 'material_domestic_hazardous' };
-    const matchedItemId = ids.has(raw.matchedItemId) ? raw.matchedItemId : ids.has(catFb[catKey]) ? catFb[catKey] : r.items[0].id;
-    const itemObj = r.items.find((i) => i.id === matchedItemId);
-    const effCat = itemObj ? itemObj.category : catKey;
-    const bin = r.categories[effCat].bin;
-    return {
-      ok: true,
-      result: {
-        itemName: raw.itemName || (itemObj ? itemObj.name.en : 'Scanned item'),
-        itemNameHi: raw.itemNameHi || (itemObj ? itemObj.name.hi : 'स्कैन की गई वस्तु'),
-        material: raw.material || 'mixed_other',
-        condition: raw.condition || 'clean_dry',
+    const norm = (it) => {
+      let catKey = r.categories[it.wasteCategory] ? it.wasteCategory : 'dry';
+      if (it.material === 'organic_food' || (it.material === 'paper_cardboard' && it.condition === 'food_soiled_wet')) catKey = 'wet';
+      const matchedItemId = ids.has(it.matchedItemId) ? it.matchedItemId : ids.has(catFb[catKey]) ? catFb[catKey] : r.items[0].id;
+      const itemObj = r.items.find((i) => i.id === matchedItemId);
+      const effCat = itemObj ? itemObj.category : catKey;
+      const bin = r.categories[effCat].bin;
+      const box = Array.isArray(it.box_2d) && it.box_2d.length === 4 ? it.box_2d.map((n) => Math.max(0, Math.min(1000, Number(n) || 0))) : null;
+      return {
+        itemName: it.itemName || (itemObj ? itemObj.name.en : 'Scanned item'),
+        itemNameHi: it.itemNameHi || (itemObj ? itemObj.name.hi : 'स्कैन की गई वस्तु'),
+        material: it.material || 'mixed_other',
+        condition: it.condition || 'clean_dry',
         wasteCategory: effCat,
         bin,
         binHex: r.bins[bin].hex,
         points: itemObj ? itemObj.points : 10,
         matchedItemId,
-        confidence: Number(raw.confidence) || 0.85,
-        reasonEn: raw.reasonEn || (itemObj ? itemObj.reason.en : ''),
-        reasonHi: raw.reasonHi || (itemObj ? itemObj.reason.hi : ''),
-        heatmapFocus: raw.heatmapFocus || '',
-      },
+        confidence: Number(it.confidence) || 0.85,
+        reasonEn: it.reasonEn || (itemObj ? itemObj.reason.en : ''),
+        reasonHi: it.reasonHi || (itemObj ? itemObj.reason.hi : ''),
+        heatmapFocus: it.heatmapFocus || '',
+        box_2d: box,
+      };
     };
+    const primary = norm(raw);
+    const extra = Array.isArray(raw.itemsDetected) ? raw.itemsDetected.slice(0, 5).map(norm) : [];
+    primary.itemsDetected = extra.length ? extra : [primary];
+    return { ok: true, result: primary };
   },
 
   async reset() {

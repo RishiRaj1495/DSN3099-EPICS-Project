@@ -4,7 +4,7 @@ import CONFIG from '../../config.js';
 import { api } from '../services/index.js';
 import { getRules, guidance, binKeyFor, binName, catName, searchItems } from '../rules.js';
 import { loadDetector } from '../model.js';
-import { openStream, closeStream, cameraMessageKey } from '../camera.js';
+import { openStream, closeStream, cameraMessageKey, supportsTorch, setTorch } from '../camera.js';
 import { dHash } from '../hash.js';
 import { settings } from '../settings.js';
 import { t, L, getLang } from '../i18n.js';
@@ -29,6 +29,8 @@ let quickFilter = 'all';
 const newState = () => ({
   running: false,
   mode: 'idle', // 'idle' | 'live' | 'upload'
+  facingMode: 'environment',
+  torchOn: false,
   modelFailed: false,
   cand: null,
   manualLock: 0,
@@ -37,6 +39,8 @@ const newState = () => ({
   busy: false,
   hintShown: false,
   last: null,
+  aiItems: null,
+  aiIdx: 0,
   raf: 0,
   destroyed: false,
 });
@@ -55,6 +59,8 @@ export async function render(root) {
         <div class="stage-hud">
           <p class="status-pill" id="status" role="status" aria-live="polite"></p>
           <div class="row" style="gap:6px;pointer-events:auto">
+            <button type="button" class="hud-icon-btn" id="torchBtn" hidden aria-pressed="false" aria-label="${esc(t('scan.torch'))}" title="${esc(t('scan.torch'))}">${icon('flash', 16)}</button>
+            <button type="button" class="hud-icon-btn" id="flipBtn" hidden aria-label="${esc(t('scan.flipCam'))}" title="${esc(t('scan.flipCam'))}">${icon('flip', 16)}</button>
             <button type="button" class="ai-scan-btn" id="aiBtn" hidden>${esc(t('scan.aiScan'))}</button>
             <button type="button" class="cam-stop-btn" id="stopBtn" hidden>${esc(t('scan.stop'))}</button>
           </div>
@@ -119,6 +125,8 @@ export async function render(root) {
     hint: root.querySelector('#hint'),
     result: root.querySelector('#result'),
     camBtn: root.querySelector('#camBtn'),
+    torchBtn: root.querySelector('#torchBtn'),
+    flipBtn: root.querySelector('#flipBtn'),
     aiBtn: root.querySelector('#aiBtn'),
     stopBtn: root.querySelector('#stopBtn'),
     file: root.querySelector('#file'),
@@ -130,6 +138,21 @@ export async function render(root) {
   };
 
   el.camBtn.addEventListener('click', () => startCamera());
+  el.flipBtn.addEventListener('click', async () => {
+    if (!S || !S.running) return;
+    S.facingMode = S.facingMode === 'environment' ? 'user' : 'environment';
+    stopCamera();
+    await startCamera();
+  });
+  el.torchBtn.addEventListener('click', async () => {
+    if (!S || !S.running) return;
+    const next = !S.torchOn;
+    if (await setTorch(el.cam, next)) {
+      S.torchOn = next;
+      el.torchBtn.setAttribute('aria-pressed', String(next));
+      el.torchBtn.classList.toggle('on', next);
+    }
+  });
   el.aiBtn.addEventListener('click', () => runAiDeepScan());
   el.stopBtn.addEventListener('click', () => {
     stopCamera();
@@ -211,6 +234,16 @@ function updateActions() {
   const active = !!(S && (S.running || S.mode === 'upload'));
   if (el.stopBtn) el.stopBtn.hidden = !active;
   if (el.aiBtn) el.aiBtn.hidden = !active;
+  if (el.flipBtn) el.flipBtn.hidden = !(S && S.running);
+  if (el.torchBtn) {
+    const hasTorch = !!(S && S.running && supportsTorch(el.cam));
+    el.torchBtn.hidden = !hasTorch;
+    if (!hasTorch && S) {
+      S.torchOn = false;
+      el.torchBtn.classList.remove('on');
+      el.torchBtn.setAttribute('aria-pressed', 'false');
+    }
+  }
 }
 
 function captureFrameDataUrl() {
@@ -284,7 +317,7 @@ async function ensureDetector() {
 async function startCamera() {
   clearUpload();
   try {
-    await openStream(el.cam);
+    await openStream(el.cam, { facingMode: S.facingMode });
   } catch (e) {
     status(t(cameraMessageKey(e.code)));
     return;
@@ -566,35 +599,42 @@ function openManualPicker() {
 
 /* ---------- result ---------- */
 
-function setAiResult(ai) {
-  const g = guidance(ai.matchedItemId);
+function setAiResult(ai, idx = 0) {
+  const list = Array.isArray(ai.itemsDetected) && ai.itemsDetected.length ? ai.itemsDetected : [ai];
+  const chosen = list[idx] || list[0];
+  S.aiItems = list;
+  S.aiIdx = idx;
+  const g = guidance(chosen.matchedItemId);
   if (!g) return;
   const src = S && S.mode === 'upload' && !el.shot.hidden ? el.shot : el.cam;
   const hash = src ? dHash(src) : null;
   session.pending = {
-    itemId: ai.matchedItemId,
+    itemId: chosen.matchedItemId,
     hash,
-    score: ai.confidence || 0.9,
+    score: chosen.confidence || 0.9,
     source: 'ai',
-    label: ai.itemName,
-    ai,
+    label: chosen.itemName,
+    ai: { ...chosen, itemsDetected: list },
     t: Date.now(),
   };
   el.hint.innerHTML = '';
   renderQuickRail();
   renderResult();
   updateActions();
+  draw();
   if (settings.get('voice')) {
     const hi = getLang() === 'hi';
     speakGuidance({
       ...g,
-      name: hi ? ai.itemNameHi : ai.itemName,
-      reason: hi ? ai.reasonHi : ai.reasonEn,
+      name: hi ? chosen.itemNameHi : chosen.itemName,
+      reason: hi ? chosen.reasonHi : chosen.reasonEn,
     });
   }
 }
 
 function setResult(itemId, { score, source, label }) {
+  S.aiItems = null;
+  S.aiIdx = 0;
   const g = guidance(itemId);
   if (!g) return;
   let hash = null;
@@ -640,6 +680,20 @@ function renderResult() {
          ${ai.heatmapFocus ? `<span class="tag">${esc(ai.heatmapFocus)}</span>` : ''}
        </div>`
     : '';
+  const multiList = ai && ai.itemsDetected && ai.itemsDetected.length > 1 ? ai.itemsDetected : null;
+  const multiHtml = multiList
+    ? `<div class="multi-box">
+         <p class="small sub" style="margin-bottom:6px">${esc(t('scan.multiFound', { n: multiList.length }))}</p>
+         <div class="multi-pills">
+           ${multiList
+             .map(
+               (it, i) =>
+                 `<button type="button" class="multi-pill ${i === (S ? S.aiIdx : 0) ? 'active' : ''}" data-aidx="${i}"><i class="dot" style="background:${esc(it.binHex)}"></i><span>${esc(hi ? it.itemNameHi : it.itemName)}</span></button>`
+             )
+             .join('')}
+         </div>
+       </div>`
+    : '';
   el.result.innerHTML = `
     <article class="verdict-sheet" style="--bin:${esc(g.hex)}" aria-live="polite">
       <div class="verdict-top">
@@ -652,6 +706,7 @@ function renderResult() {
           <button class="icon-circle" id="closeResult" type="button" aria-label="${esc(t('common.close'))}">×</button>
         </div>
       </div>
+      ${multiHtml}
       <div class="row" style="gap:8px">
         ${binPill(g.hex, `${g.binName} · ${g.category}`)}
         <button class="voice-toggle" id="autoVoiceBtn" type="button" aria-pressed="${voiceOn}">${esc(t(voiceOn ? 'scan.autoVoiceOn' : 'scan.autoVoiceOff'))}</button>
@@ -664,13 +719,20 @@ function renderResult() {
         <button class="btn ghost" id="notRight" type="button">${esc(t('scan.fullList'))}</button>
       </div>
     </article>`;
+  el.result.querySelectorAll('[data-aidx]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (ai) setAiResult(ai, Number(b.dataset.aidx));
+    })
+  );
   el.result.querySelector('#listenBtn').addEventListener('click', () => speakGuidance({ ...g, name: displayName, reason: displayReason }));
   el.result.querySelector('#closeResult').addEventListener('click', () => {
     stopSpeaking();
     S.manualLock = Date.now() + 3000;
+    S.aiItems = null;
     session.pending = null;
     renderQuickRail();
     renderResult();
+    draw();
   });
   el.result.querySelector('#autoVoiceBtn').addEventListener('click', (e) => {
     const next = !settings.get('voice');
@@ -716,55 +778,30 @@ function rr(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function draw() {
-  if (!el.ov) return;
-  const ctx = el.ov.getContext('2d');
-  ctx.clearRect(0, 0, el.ov.width, el.ov.height);
-  const L_cur = S && S.last;
-  if (!L_cur) return;
-  if (S.mode === 'live' && performance.now() - L_cur.t > 1500) return;
-  const live = S.mode === 'live';
-  const sw = live ? el.cam.videoWidth : el.shot.naturalWidth;
-  const sh = live ? el.cam.videoHeight : el.shot.naturalHeight;
-  if (!sw || !sh) return;
-  const g = guidance(L_cur.itemId);
-  if (!g) return;
-
-  const cw = el.ov.width;
-  const ch = el.ov.height;
-  const s = live ? Math.max(cw / sw, ch / sh) : Math.min(cw / sw, ch / sh);
-  const ox = (cw - sw * s) / 2;
-  const oy = (ch - sh * s) / 2;
-  const b = L_cur.bbox || [sw * 0.15, sh * 0.15, sw * 0.7, sh * 0.7];
-  const x = ox + b[0] * s;
-  const y = oy + b[1] * s;
-  const w = b[2] * s;
-  const h = b[3] * s;
-
+function drawBoxWithPanel(ctx, { x, y, w, h, hex, title, subtitle, cw, ch, highlight = true }) {
   rr(ctx, x, y, w, h, 12 * dpr);
-  ctx.lineWidth = 8 * dpr;
+  ctx.lineWidth = (highlight ? 8 : 5) * dpr;
   ctx.strokeStyle = 'rgba(255,255,255,0.9)';
   ctx.stroke();
-  ctx.lineWidth = 4 * dpr;
-  ctx.strokeStyle = g.hex;
+  ctx.lineWidth = (highlight ? 4 : 2.5) * dpr;
+  ctx.strokeStyle = hex;
   ctx.stroke();
 
-  const pad = 10 * dpr;
-  const fs = 13 * dpr;
-  const lh = 18 * dpr;
-  const panelW = Math.min(cw - 16 * dpr, Math.max(w, 230 * dpr));
-  ctx.font = `600 ${fs}px ${FONT}`;
-  const title = `${g.category} · ${g.binName}`;
+  const pad = 9 * dpr;
+  const fs = 12.5 * dpr;
+  const lh = 17 * dpr;
+  const panelW = Math.min(cw - 16 * dpr, Math.max(w, 190 * dpr));
+  ctx.font = `700 ${fs}px ${FONT}`;
   const titleLines = wrap(ctx, title, panelW - pad * 2, 2);
   ctx.font = `500 ${fs}px ${FONT}`;
-  const reasonLines = wrap(ctx, g.reason, panelW - pad * 2, 2);
-  const panelH = pad * 2 + lh * (titleLines.length + reasonLines.length);
+  const subLines = subtitle ? wrap(ctx, subtitle, panelW - pad * 2, 2) : [];
+  const panelH = pad * 2 + lh * (titleLines.length + subLines.length);
   const px = Math.min(Math.max(x, 8 * dpr), cw - panelW - 8 * dpr);
   let py = y + h + 8 * dpr;
   if (py + panelH > ch - 4 * dpr) py = y - panelH - 8 * dpr;
   if (py < 4 * dpr) py = Math.max(4 * dpr, y + 8 * dpr);
 
-  ctx.fillStyle = g.hex;
+  ctx.fillStyle = hex;
   rr(ctx, px, py, panelW, panelH, 10 * dpr);
   ctx.fill();
   ctx.lineWidth = 2 * dpr;
@@ -779,8 +816,65 @@ function draw() {
     ty += lh;
   });
   ctx.font = `500 ${fs}px ${FONT}`;
-  reasonLines.forEach((ln) => {
+  subLines.forEach((ln) => {
     ctx.fillText(ln, px + pad, ty);
     ty += lh;
+  });
+}
+
+function draw() {
+  if (!el.ov) return;
+  const ctx = el.ov.getContext('2d');
+  ctx.clearRect(0, 0, el.ov.width, el.ov.height);
+  const live = S.mode === 'live';
+  const sw = live ? el.cam.videoWidth : el.shot.naturalWidth;
+  const sh = live ? el.cam.videoHeight : el.shot.naturalHeight;
+  if (!sw || !sh) return;
+
+  const cw = el.ov.width;
+  const ch = el.ov.height;
+  const s = live ? Math.max(cw / sw, ch / sh) : Math.min(cw / sw, ch / sh);
+  const ox = (cw - sw * s) / 2;
+  const oy = (ch - sh * s) / 2;
+
+  if (S && S.aiItems && S.aiItems.length) {
+    const hi = getLang() === 'hi';
+    S.aiItems.forEach((it, idx) => {
+      if (!it.box_2d) return;
+      const [ymin, xmin, ymax, xmax] = it.box_2d;
+      const x = ox + (xmin / 1000) * sw * s;
+      const y = oy + (ymin / 1000) * sh * s;
+      const w = ((xmax - xmin) / 1000) * sw * s;
+      const h = ((ymax - ymin) / 1000) * sh * s;
+      if (w < 8 || h < 8) return;
+      const g = guidance(it.matchedItemId);
+      drawBoxWithPanel(ctx, {
+        x, y, w, h,
+        hex: it.binHex || (g && g.hex) || '#1b7a49',
+        title: `${hi ? it.itemNameHi : it.itemName}${g ? ' · ' + g.binName : ''}`,
+        subtitle: '',
+        cw, ch,
+        highlight: idx === S.aiIdx,
+      });
+    });
+    return;
+  }
+
+  const L_cur = S && S.last;
+  if (!L_cur) return;
+  if (S.mode === 'live' && performance.now() - L_cur.t > 1500) return;
+  const g = guidance(L_cur.itemId);
+  if (!g) return;
+
+  const b = L_cur.bbox || [sw * 0.15, sh * 0.15, sw * 0.7, sh * 0.7];
+  drawBoxWithPanel(ctx, {
+    x: ox + b[0] * s,
+    y: oy + b[1] * s,
+    w: b[2] * s,
+    h: b[3] * s,
+    hex: g.hex,
+    title: `${g.category} · ${g.binName}`,
+    subtitle: g.reason,
+    cw, ch,
   });
 }

@@ -192,6 +192,31 @@ test('analyze: returns 503 when Gemini API key is unset and normalizes material 
               reasonEn: 'Shake out powder and drop in blue bin.',
               reasonHi: 'पाउडर झाड़कर नीले डिब्बे में डालें।',
               heatmapFocus: 'foil-lined multilayer plastic packet',
+              box_2d: [100, 150, 800, 750],
+              itemsDetected: [
+                {
+                  itemName: 'Nirma detergent wrapper',
+                  itemNameHi: 'निरमा डिटर्जेंट रैपर',
+                  material: 'mlp_wrapper_film',
+                  condition: 'clean_dry',
+                  wasteCategory: 'dry',
+                  confidence: 0.94,
+                  reasonEn: 'Shake out powder and drop in blue bin.',
+                  reasonHi: 'पाउडर झाड़कर नीले डिब्बे में डालें।',
+                  box_2d: [100, 150, 800, 750],
+                },
+                {
+                  itemName: 'Banana peel',
+                  itemNameHi: 'केले का छिलका',
+                  material: 'organic_food',
+                  condition: 'food_soiled_wet',
+                  wasteCategory: 'wet',
+                  confidence: 0.91,
+                  reasonEn: 'Put in green bin.',
+                  reasonHi: 'हरे डिब्बे में डालें।',
+                  box_2d: [200, 700, 600, 950],
+                },
+              ],
             }),
           }],
         },
@@ -207,6 +232,9 @@ test('analyze: returns 503 when Gemini API key is unset and normalizes material 
   assert.equal(res.bin, 'blue');
   assert.equal(res.matchedItemId, 'material_mlp_wrapper');
   assert.equal(res.heatmapFocus, 'foil-lined multilayer plastic packet');
+  assert.equal(res.itemsDetected.length, 2);
+  assert.equal(res.itemsDetected[1].bin, 'green');
+  assert.deepEqual(res.itemsDetected[0].box_2d, [100, 150, 800, 750]);
 
   const soiledBox = normalizeAnalysis({
     itemName: 'Food-soiled paper box',
