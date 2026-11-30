@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>SortRight: AR waste segregation</title>
+  <title>SortRight: Waste Sorting Guide</title>
   <meta name="description" content="Point your camera at waste to see which bin it goes in. Earn points, report problems and help your campus or ward segregate better.">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#1b7a49">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -19,10 +19,12 @@
   <link rel="stylesheet" href="src/styles.css">
 </head>
 <body data-route="scan">
-  <header class="topbar" id="topbar"></header>
-  <main id="view" class="view" tabindex="-1" aria-live="polite"></main>
-  <nav class="tabs" id="tabs"></nav>
-  <div id="toast" role="status" aria-live="polite"></div>
+  <div class="app-shell">
+    <header class="topbar" id="topbar"></header>
+    <main id="view" class="view" tabindex="-1" aria-live="polite"></main>
+    <nav class="tabs" id="tabs"></nav>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </div>
   <noscript><p style="padding:24px">SortRight needs JavaScript to run.</p></noscript>
   <script type="module" src="src/main.js"></script>
 </body>

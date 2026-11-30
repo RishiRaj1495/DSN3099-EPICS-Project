@@ -44,12 +44,12 @@ function renderChrome() {
   $('#topbar').innerHTML = `
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
           <path d="M5 19C4 11 9 5.5 20 4.5C21 15 15.5 19.8 5 19Z" fill="#fff"/>
-          <path d="M5 19C9.5 15 13 11.5 17.5 7.5" stroke="#14663c" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M5 19C9.5 15 13 11.5 17.5 7.5" stroke="#1b7a49" stroke-width="2.1" stroke-linecap="round"/>
         </svg>
       </span>
-      <span>${esc(t('app.name'))}</span>
+      <span class="brand-text"><strong>${esc(t('app.name'))}</strong><span>${esc(t('app.sub'))}</span></span>
     </div>
     <span class="offline-chip" id="offline" ${navigator.onLine ? 'hidden' : ''}>${esc(t('top.offline'))}</span>
     <a class="hud-stats" id="hudStats" href="#/rewards" hidden></a>
@@ -98,6 +98,7 @@ async function show({ focus = true } = {}) {
   markActiveTab();
   refreshHud();
   if (focus) {
+    root.scrollTop = 0;
     window.scrollTo(0, 0);
     const h = root.querySelector('h1');
     if (h) {
