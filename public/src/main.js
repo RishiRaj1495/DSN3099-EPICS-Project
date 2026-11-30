@@ -11,11 +11,12 @@ import * as rewards from './views/rewards.js';
 import * as learn from './views/learn.js';
 import * as report from './views/report.js';
 import * as admin from './views/admin.js';
-import { openSettings } from './views/settings.js';
+import * as settingsView from './views/settings.js';
 
-const ROUTES = { scan, bins, rewards, learn, report, admin };
+const ROUTES = { scan, bins, rewards, learn, report, admin, settings: settingsView };
 const TABS = ['scan', 'bins', 'rewards', 'learn', 'report'];
 let current = null;
+const darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
 const routeName = () => {
   const n = location.hash.replace(/^#\/?/, '').split(/[?/]/)[0] || 'scan';
@@ -24,6 +25,26 @@ const routeName = () => {
 
 function applyTextSize() {
   document.documentElement.classList.toggle('large-text', !!settings.get('largeText'));
+}
+
+function isDarkActive() {
+  const th = settings.get('theme') || 'light';
+  if (th === 'dark') return true;
+  if (th === 'system') return !!(darkQuery && darkQuery.matches);
+  return false;
+}
+
+function applyTheme() {
+  const dark = isDarkActive();
+  document.documentElement.classList.toggle('dark', dark);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', dark ? '#111714' : '#1b7a49');
+  const btn = $('#themeBtn');
+  if (btn) {
+    btn.innerHTML = icon(dark ? 'sun' : 'moon', 18);
+    btn.classList.toggle('on', dark);
+    btn.setAttribute('aria-pressed', String(dark));
+  }
 }
 
 async function refreshHud() {
@@ -54,16 +75,18 @@ function renderChrome() {
     <span class="offline-chip" id="offline" ${navigator.onLine ? 'hidden' : ''}>${esc(t('top.offline'))}</span>
     <a class="hud-stats" id="hudStats" href="#/rewards" hidden></a>
     <button class="chip-btn text-btn ${large ? 'on' : ''}" id="textSizeBtn" type="button" aria-pressed="${large}" aria-label="${esc(t('top.largeText'))}" title="${esc(t('top.largeText'))}">A+</button>
+    <button class="icon-btn" id="themeBtn" type="button" aria-pressed="false" aria-label="${esc(t('top.themeToggle'))}" title="${esc(t('top.themeToggle'))}"></button>
     <button class="chip-btn" id="langBtn" type="button" lang="${other}" aria-label="${esc(t('top.langLabel'))}">${esc(t('top.langToggle'))}</button>
-    <button class="icon-btn" id="setBtn" type="button" aria-label="${esc(t('top.settings'))}">${icon('gear')}</button>`;
+    <a class="icon-btn" id="setBtn" href="#/settings" aria-label="${esc(t('top.settings'))}" title="${esc(t('top.settings'))}">${icon('gear')}</a>`;
   $('#tabs').setAttribute('aria-label', t('nav.label'));
   $('#tabs').innerHTML =
     '<div class="inner">' +
     TABS.map((n) => `<a href="#/${n}" data-tab="${n}">${icon(n)}<span>${esc(t('nav.' + n))}</span></a>`).join('') +
     '</div>';
   $('#textSizeBtn').addEventListener('click', () => settings.set({ largeText: !settings.get('largeText') }));
+  $('#themeBtn').addEventListener('click', () => settings.set({ theme: isDarkActive() ? 'light' : 'dark' }));
   $('#langBtn').addEventListener('click', () => settings.set({ lang: getLang() === 'hi' ? 'en' : 'hi' }));
-  $('#setBtn').addEventListener('click', openSettings);
+  applyTheme();
   markActiveTab();
   refreshHud();
 }
@@ -74,6 +97,8 @@ function markActiveTab() {
     if (a.dataset.tab === name) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
+  const setBtn = $('#setBtn');
+  if (setBtn) setBtn.classList.toggle('on', name === 'settings');
 }
 
 async function show({ focus = true } = {}) {
@@ -114,9 +139,11 @@ function fatal(message) {
 }
 
 async function boot() {
+  applyTheme();
   applyTextSize();
   applyLang();
   renderChrome();
+  if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', applyTheme);
   try {
     await loadRules();
     await api.init();
@@ -127,6 +154,7 @@ async function boot() {
   }
   refreshHud();
   settings.subscribe((patch) => {
+    if ('theme' in patch) applyTheme();
     if ('largeText' in patch) {
       applyTextSize();
       const btn = $('#textSizeBtn');

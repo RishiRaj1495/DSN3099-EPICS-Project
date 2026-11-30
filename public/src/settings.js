@@ -7,6 +7,7 @@ const defaults = () => ({
   lang: String(navigator.language || 'en').toLowerCase().startsWith('hi') ? 'hi' : 'en',
   voice: false,
   largeText: false,
+  theme: 'light',
   demo: CONFIG.DEMO_MODE_DEFAULT,
   demoBin: 'BIN-A-G1',
 });
