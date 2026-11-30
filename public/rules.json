@@ -131,7 +131,8 @@
     "hair drier": "remote_small_electronics",
     "keyboard": "keyboard_mouse",
     "mouse": "keyboard_mouse",
-    "toothbrush": "toothbrush_pen"
+    "toothbrush": "toothbrush_pen",
+    "chair": "chair_broken"
   },
   "labelMap": {},
   "items": [
@@ -933,6 +934,236 @@
       "reason": {
         "en": "Wrap sharp blades in paper and mark them as sharp.",
         "hi": "नुकीले ब्लेड को कागज़ में लपेटकर 'नुकीला' लिख दें।"
+      }
+    },
+    {
+      "id": "detergent_wrapper",
+      "category": "dry",
+      "points": 10,
+      "name": {
+        "en": "Detergent or Nirma wrapper",
+        "hi": "डिटर्जेंट या निरमा रैपर"
+      },
+      "aliases": [
+        "nirma",
+        "surf",
+        "detergent pack",
+        "washing powder packet",
+        "sachet",
+        "pouch"
+      ],
+      "reason": {
+        "en": "Shake out leftover powder and put the dry plastic packet in the blue bin.",
+        "hi": "बचा पाउडर झाड़ें और सूखा प्लास्टिक पैकेट नीले डिब्बे में डालें।"
+      }
+    },
+    {
+      "id": "cream_tube",
+      "category": "dry",
+      "points": 10,
+      "name": {
+        "en": "Cream tube or cosmetic jar",
+        "hi": "क्रीम ट्यूब या कॉस्मेटिक डिब्बी"
+      },
+      "aliases": [
+        "face cream",
+        "lotion",
+        "moisturizer",
+        "ointment tube",
+        "cosmetic bottle"
+      ],
+      "reason": {
+        "en": "Empty the cream or lotion, wipe/rinse if needed, and put the container in dry waste.",
+        "hi": "क्रीम या लोशन खाली करें, साफ़ करें और डिब्बी सूखे कचरे में डालें।"
+      }
+    },
+    {
+      "id": "perfume_bottle",
+      "category": "recyclable",
+      "points": 10,
+      "name": {
+        "en": "Perfume or spray bottle",
+        "hi": "परफ्यूम या स्प्रे की बोतल"
+      },
+      "aliases": [
+        "perfume",
+        "cologne",
+        "deodorant",
+        "deo spray",
+        "fragrance"
+      ],
+      "reason": {
+        "en": "Empty glass perfume bottles go in dry recyclables. Do not puncture pressurized aerosol cans.",
+        "hi": "खाली कांच की परफ्यूम बोतल नीले डिब्बे में डालें। स्प्रे कैन में छेद न करें।"
+      }
+    },
+    {
+      "id": "chair_broken",
+      "category": "dry",
+      "points": 10,
+      "name": {
+        "en": "Chair or broken furniture",
+        "hi": "कुर्सी या टूटा फ़र्नीचर"
+      },
+      "aliases": [
+        "chair",
+        "plastic chair",
+        "stool",
+        "furniture"
+      ],
+      "reason": {
+        "en": "Bulky dry item: place next to the dry waste collection point or donate if reusable.",
+        "hi": "बड़ा सूखा सामान: सूखे कचरे के संग्रह बिंदु पर रखें या उपयोगी हो तो दान करें।"
+      }
+    },
+    {
+      "id": "material_wet_food",
+      "category": "wet",
+      "points": 10,
+      "name": {
+        "en": "Organic or food waste",
+        "hi": "जैविक या खाद्य कचरा"
+      },
+      "aliases": [
+        "organic",
+        "food",
+        "wet waste",
+        "compost"
+      ],
+      "reason": {
+        "en": "Food and organic material goes in the green wet waste bin for composting.",
+        "hi": "खाना और जैविक कचरा खाद के लिए हरे गीले डिब्बे में डालें।"
+      }
+    },
+    {
+      "id": "material_dry_paper",
+      "category": "recyclable",
+      "points": 10,
+      "name": {
+        "en": "Clean paper or cardboard",
+        "hi": "साफ़ कागज़ या गत्ता"
+      },
+      "aliases": [
+        "paper",
+        "cardboard",
+        "box",
+        "packaging"
+      ],
+      "reason": {
+        "en": "Keep paper and cardboard dry and flat in the blue recyclable bin.",
+        "hi": "साफ़ कागज़ और गत्ते को सूखा व चपटा रखकर नीले डिब्बे में डालें।"
+      }
+    },
+    {
+      "id": "material_dry_plastic",
+      "category": "recyclable",
+      "points": 10,
+      "name": {
+        "en": "Clean plastic item",
+        "hi": "साफ़ प्लास्टिक की वस्तु"
+      },
+      "aliases": [
+        "plastic",
+        "container",
+        "pen",
+        "stationery"
+      ],
+      "reason": {
+        "en": "Rinse off residue and put dry plastic items in the blue bin.",
+        "hi": "गंदगी धोकर साफ़ प्लास्टिक को नीले डिब्बे में डालें।"
+      }
+    },
+    {
+      "id": "material_mlp_wrapper",
+      "category": "dry",
+      "points": 10,
+      "name": {
+        "en": "Multilayer wrapper or film",
+        "hi": "मल्टीलेयर रैपर या पन्नी"
+      },
+      "aliases": [
+        "wrapper",
+        "foil packet",
+        "mlp",
+        "plastic film"
+      ],
+      "reason": {
+        "en": "Empty and dry wrappers go in the blue dry waste bin.",
+        "hi": "खाली और सूखे रैपर नीले सूखे कचरे के डिब्बे में डालें।"
+      }
+    },
+    {
+      "id": "material_glass_metal",
+      "category": "recyclable",
+      "points": 10,
+      "name": {
+        "en": "Glass or metal item",
+        "hi": "कांच या धातु की वस्तु"
+      },
+      "aliases": [
+        "glass",
+        "metal",
+        "tin",
+        "jar"
+      ],
+      "reason": {
+        "en": "Rinse glass or metal containers; wrap broken glass safely before placing in the blue bin.",
+        "hi": "कांच या धातु का डिब्बा धोकर नीले डिब्बे में डालें; टूटे कांच को कागज़ में लपेटें।"
+      }
+    },
+    {
+      "id": "material_ewaste",
+      "category": "ewaste",
+      "points": 20,
+      "name": {
+        "en": "Electronic waste",
+        "hi": "ई-कचरा (इलेक्ट्रॉनिक सामान)"
+      },
+      "aliases": [
+        "electronics",
+        "gadget",
+        "appliance"
+      ],
+      "reason": {
+        "en": "Electronics contain recoverable metals and toxins. Take them to the purple e-waste point.",
+        "hi": "इलेक्ट्रॉनिक सामान को बैंगनी ई-कचरा केंद्र पर दें।"
+      }
+    },
+    {
+      "id": "material_hazardous",
+      "category": "hazardous",
+      "points": 20,
+      "name": {
+        "en": "Hazardous chemical or battery",
+        "hi": "खतरनाक रसायन या बैटरी"
+      },
+      "aliases": [
+        "chemical",
+        "spray",
+        "paint",
+        "solvent"
+      ],
+      "reason": {
+        "en": "Hazardous items must go in the red bin and never with household trash.",
+        "hi": "खतरनाक सामान केवल लाल डिब्बे में डालें, सामान्य कचरे में नहीं।"
+      }
+    },
+    {
+      "id": "material_domestic_hazardous",
+      "category": "domestic_hazardous",
+      "points": 15,
+      "name": {
+        "en": "Domestic sanitary or sharp waste",
+        "hi": "घरेलू सैनिटरी या नुकीला कचरा"
+      },
+      "aliases": [
+        "sanitary",
+        "medical",
+        "sharp"
+      ],
+      "reason": {
+        "en": "Wrap securely in paper and place in the black domestic hazardous bin.",
+        "hi": "कागज़ में सुरक्षित लपेटकर काले घरेलू खतरनाक डिब्बे में डालें।"
       }
     }
   ]

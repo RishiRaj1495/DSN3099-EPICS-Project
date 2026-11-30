@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createService, HttpError } from './service.js';
 import { createMemoryStore } from './store-memory.js';
+import { analyzeWasteImage } from './analyzer.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const ADMIN_PIN = String(process.env.ADMIN_PIN || '1234');
@@ -15,9 +16,10 @@ const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
 const TOKEN_TTL_MS = 8 * 3600e3;
 const readJson = (rel) => JSON.parse(fs.readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'));
 
-export async function buildApp({ store, random } = {}) {
+export async function buildApp({ store, random, analyzer } = {}) {
   const rules = readJson('../public/rules.json');
   const seed = readJson('../public/data/seed.json');
+  const runAnalyze = analyzer || analyzeWasteImage;
   if (!store) {
     if (process.env.DATABASE_URL) store = await (await import('./store-pg.js')).createPgStore(process.env.DATABASE_URL);
     else store = createMemoryStore();
@@ -82,6 +84,12 @@ export async function buildApp({ store, random } = {}) {
       if (m === 'GET' && path === '/leaderboard') return send(res, 200, await svc.getLeaderboard(needUser()));
       if (m === 'GET' && path === '/quiz') return send(res, 200, await svc.getQuiz(needUser()));
       if (m === 'POST' && path === '/quiz/answer') return send(res, 200, await svc.answerQuiz(needUser(), await body(req)));
+      if (m === 'POST' && path === '/analyze') {
+        needUser();
+        const { image, mimeType } = await body(req);
+        const result = await runAnalyze({ image, mimeType, rules });
+        return send(res, 200, { ok: true, result });
+      }
       if (m === 'GET' && path === '/challenges') return send(res, 200, await svc.getChallenges(needUser()));
       if (m === 'POST' && path === '/challenges/claim') return send(res, 200, await svc.claimChallenge(needUser(), await body(req)));
       if (m === 'POST' && path === '/redeem') return send(res, 200, await svc.redeemReward(needUser(), await body(req)));

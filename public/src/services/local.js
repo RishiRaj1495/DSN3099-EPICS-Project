@@ -531,6 +531,18 @@ const api = {
     return r;
   },
 
+  async analyzeImage({ image, mimeType }) {
+    const url = CONFIG.ANALYZE_URL || '/api/analyze';
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image, mimeType }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'http_' + res.status);
+    return data;
+  },
+
   async reset() {
     db = null;
     try {

@@ -90,6 +90,7 @@ const api = {
   redeemReward: (p) => call('/redeem', { method: 'POST', body: p }),
   listMyReports: () => call('/reports/mine'),
   submitReport: (p) => call('/reports', { method: 'POST', body: p }),
+  analyzeImage: (p) => call('/analyze', { method: 'POST', body: p }),
 
   async adminLogin(pin) {
     const { token } = await call('/admin/login', { method: 'POST', body: { pin } });

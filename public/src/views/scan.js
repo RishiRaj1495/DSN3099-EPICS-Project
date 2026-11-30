@@ -1,6 +1,7 @@
 // AR Waste Scanner: live camera or uploaded photo -> on-device model -> overlay with bin colour,
 // category and a one-line reason. Low confidence or no match always falls back to quick-pick / full list.
 import CONFIG from '../../config.js';
+import { api } from '../services/index.js';
 import { getRules, guidance, binKeyFor, binName, catName, searchItems } from '../rules.js';
 import { loadDetector } from '../model.js';
 import { openStream, closeStream, cameraMessageKey } from '../camera.js';
@@ -53,7 +54,10 @@ export async function render(root) {
         <div class="reticle" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
         <div class="stage-hud">
           <p class="status-pill" id="status" role="status" aria-live="polite"></p>
-          <button type="button" class="cam-stop-btn" id="stopBtn" hidden>${esc(t('scan.stop'))}</button>
+          <div class="row" style="gap:6px;pointer-events:auto">
+            <button type="button" class="ai-scan-btn" id="aiBtn" hidden>${esc(t('scan.aiScan'))}</button>
+            <button type="button" class="cam-stop-btn" id="stopBtn" hidden>${esc(t('scan.stop'))}</button>
+          </div>
         </div>
         <div class="idle" id="idle">
           <div class="idle-inner">
@@ -115,6 +119,7 @@ export async function render(root) {
     hint: root.querySelector('#hint'),
     result: root.querySelector('#result'),
     camBtn: root.querySelector('#camBtn'),
+    aiBtn: root.querySelector('#aiBtn'),
     stopBtn: root.querySelector('#stopBtn'),
     file: root.querySelector('#file'),
     pickBtn: root.querySelector('#pickBtn'),
@@ -125,6 +130,7 @@ export async function render(root) {
   };
 
   el.camBtn.addEventListener('click', () => startCamera());
+  el.aiBtn.addEventListener('click', () => runAiDeepScan());
   el.stopBtn.addEventListener('click', () => {
     stopCamera();
     clearUpload();
@@ -202,7 +208,46 @@ function sizeCanvas() {
 }
 
 function updateActions() {
-  if (el.stopBtn) el.stopBtn.hidden = !(S && (S.running || S.mode === 'upload'));
+  const active = !!(S && (S.running || S.mode === 'upload'));
+  if (el.stopBtn) el.stopBtn.hidden = !active;
+  if (el.aiBtn) el.aiBtn.hidden = !active;
+}
+
+function captureFrameDataUrl() {
+  const src = S && S.mode === 'upload' && !el.shot.hidden ? el.shot : el.cam;
+  const sw = src === el.cam ? el.cam.videoWidth : el.shot.naturalWidth;
+  const sh = src === el.cam ? el.cam.videoHeight : el.shot.naturalHeight;
+  if (!sw || !sh) return null;
+  const k = Math.min(1, 640 / Math.max(sw, sh));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(sw * k));
+  c.height = Math.max(1, Math.round(sh * k));
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.78);
+}
+
+async function runAiDeepScan() {
+  if (!S || S.aiBusy) return;
+  const image = captureFrameDataUrl();
+  if (!image) return;
+  S.aiBusy = true;
+  if (el.aiBtn) el.aiBtn.disabled = true;
+  status(t('scan.aiBusy'));
+  try {
+    const { result } = await api.analyzeImage({ image, mimeType: 'image/jpeg' });
+    if (S.destroyed) return;
+    S.manualLock = Date.now() + 15000;
+    setAiResult(result);
+    status('');
+  } catch (e) {
+    if (S.destroyed) return;
+    const msg = e.message === 'gemini_not_configured' ? t('scan.aiNoKey') : t('scan.aiFail');
+    status('');
+    toast(msg);
+  } finally {
+    if (S) S.aiBusy = false;
+    if (el.aiBtn) el.aiBtn.disabled = false;
+  }
 }
 
 function speakGuidance(g) {
@@ -401,11 +446,17 @@ function maybeHint() {
 }
 
 function showPickHint(message) {
+  const canAi = !!(S && (S.running || S.mode === 'upload'));
   el.hint.innerHTML = `
     <div class="card warn row spread">
-      <p class="small">${esc(message)}</p>
-      <button class="btn small" id="hintPick" type="button">${icon('list', 16)}<span>${esc(t('scan.fullList'))}</span></button>
+      <p class="small" style="flex:1;min-width:160px">${esc(message)}</p>
+      <div class="row" style="gap:6px">
+        ${canAi ? `<button class="btn small" id="hintAi" type="button">${esc(t('scan.aiScan'))}</button>` : ''}
+        <button class="btn small ghost" id="hintPick" type="button">${icon('list', 16)}<span>${esc(t('scan.fullList'))}</span></button>
+      </div>
     </div>`;
+  const hintAi = el.hint.querySelector('#hintAi');
+  if (hintAi) hintAi.addEventListener('click', () => runAiDeepScan());
   el.hint.querySelector('#hintPick').addEventListener('click', openManualPicker);
 }
 
@@ -510,6 +561,34 @@ function openManualPicker() {
 
 /* ---------- result ---------- */
 
+function setAiResult(ai) {
+  const g = guidance(ai.matchedItemId);
+  if (!g) return;
+  const src = S && S.mode === 'upload' && !el.shot.hidden ? el.shot : el.cam;
+  const hash = src ? dHash(src) : null;
+  session.pending = {
+    itemId: ai.matchedItemId,
+    hash,
+    score: ai.confidence || 0.9,
+    source: 'ai',
+    label: ai.itemName,
+    ai,
+    t: Date.now(),
+  };
+  el.hint.innerHTML = '';
+  renderQuickRail();
+  renderResult();
+  updateActions();
+  if (settings.get('voice')) {
+    const hi = getLang() === 'hi';
+    speakGuidance({
+      ...g,
+      name: hi ? ai.itemNameHi : ai.itemName,
+      reason: hi ? ai.reasonHi : ai.reasonEn,
+    });
+  }
+}
+
 function setResult(itemId, { score, source, label }) {
   const g = guidance(itemId);
   if (!g) return;
@@ -532,23 +611,36 @@ function renderResult() {
     return;
   }
   const g = guidance(p.itemId);
+  const ai = p.ai || null;
+  const hi = getLang() === 'hi';
+  const displayName = ai ? (hi ? ai.itemNameHi : ai.itemName) : g.name;
+  const displayReason = ai ? (hi ? ai.reasonHi : ai.reasonEn) : g.reason;
   if (el.stage) {
     el.stage.classList.add('has-bin');
     el.stage.style.setProperty('--bin', g.hex);
   }
   const src =
-    p.source === 'camera'
-      ? t('scan.srcCamera', { label: p.label || g.name })
-      : p.source === 'upload'
-        ? t('scan.srcUpload', { label: p.label || g.name })
-        : t('scan.srcManual');
+    p.source === 'ai'
+      ? t('scan.srcAi', { pct: Math.round((ai.confidence || 0.9) * 100) })
+      : p.source === 'camera'
+        ? t('scan.srcCamera', { label: p.label || g.name })
+        : p.source === 'upload'
+          ? t('scan.srcUpload', { label: p.label || g.name })
+          : t('scan.srcManual');
   const voiceOn = !!settings.get('voice');
+  const matTags = ai
+    ? `<div class="mat-chips">
+         <span class="tag">${esc(t('scan.mat.' + ai.material))}</span>
+         <span class="tag">${esc(t('scan.cond.' + ai.condition))}</span>
+         ${ai.heatmapFocus ? `<span class="tag">${esc(ai.heatmapFocus)}</span>` : ''}
+       </div>`
+    : '';
   el.result.innerHTML = `
     <article class="verdict-sheet" style="--bin:${esc(g.hex)}" aria-live="polite">
       <div class="verdict-top">
         <div>
           <p class="small sub">${esc(src)}</p>
-          <h2 class="verdict-title">${esc(g.name)}</h2>
+          <h2 class="verdict-title">${esc(displayName)}</h2>
         </div>
         <div class="sheet-btns">
           <button class="icon-circle" id="listenBtn" type="button" aria-label="${esc(t('common.listen'))}" title="${esc(t('common.listen'))}">${icon('speaker', 18)}</button>
@@ -559,14 +651,15 @@ function renderResult() {
         ${binPill(g.hex, `${g.binName} · ${g.category}`)}
         <button class="voice-toggle" id="autoVoiceBtn" type="button" aria-pressed="${voiceOn}">${esc(t(voiceOn ? 'scan.autoVoiceOn' : 'scan.autoVoiceOff'))}</button>
       </div>
-      <p class="reason">${esc(g.reason)}</p>
+      ${matTags}
+      <p class="reason">${esc(displayReason)}</p>
       <p class="small sub" style="margin-top:4px">${esc(t('scan.earn', { n: g.points }))}</p>
       <div class="verdict-actions">
         <a class="btn" href="#/bins" id="dropBtn">${esc(t('scan.drop'))}</a>
         <button class="btn ghost" id="notRight" type="button">${esc(t('scan.fullList'))}</button>
       </div>
     </article>`;
-  el.result.querySelector('#listenBtn').addEventListener('click', () => speakGuidance(g));
+  el.result.querySelector('#listenBtn').addEventListener('click', () => speakGuidance({ ...g, name: displayName, reason: displayReason }));
   el.result.querySelector('#closeResult').addEventListener('click', () => {
     stopSpeaking();
     S.manualLock = Date.now() + 3000;
