@@ -3,6 +3,7 @@
 // Every "server rule" (fraud checks, duplicate detection, badges) comes from src/shared/, the same files the real backend runs.
 import CONFIG from '../../config.js';
 import { loadRules } from '../rules.js';
+import { settings } from '../settings.js';
 import { loadSeed } from '../data.js';
 import { validateDrop } from '../shared/fraud.js';
 import { computeBadges, updateStreak, liveStreak, wardRisk } from '../shared/engagement.js';
@@ -533,14 +534,80 @@ const api = {
 
   async analyzeImage({ image, mimeType }) {
     const url = CONFIG.ANALYZE_URL || '/api/analyze';
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ image, mimeType }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'http_' + res.status);
-    return data;
+    let serverErr = null;
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image, mimeType }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) return data;
+      serverErr = new Error(data.error || 'http_' + res.status);
+      serverErr.status = res.status;
+      serverErr.detail = data.detail || '';
+    } catch {
+      serverErr = new Error('network');
+    }
+
+    const key = (settings.get('geminiKey') || '').trim();
+    if (!key) throw serverErr;
+
+    // Optional browser-key fallback for personal/local testing when no server key is set
+    const m = String(image || '').match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s);
+    const b64 = m ? m[2] : String(image || '');
+    const mt = m ? m[1] : (mimeType || 'image/jpeg');
+    const r = rules || (await loadRules());
+    const itemList = r.items.map((i) => `${i.id} (${i.category}): ${i.name.en}`).join('; ');
+    const prompt =
+      'Classify the main waste item in this photo (including Nirma/detergent wrappers, cream tubes, perfume bottles, pens, boxes, chairs, food, electronics, hazardous items) as JSON with keys: itemName, itemNameHi, material (organic_food|paper_cardboard|rigid_plastic|mlp_wrapper_film|glass|metal|cosmetic_composite|ewaste|hazardous_chemical|bulky_furniture|mixed_other), condition (clean_dry|food_soiled_wet|liquid_left|broken_sharp|intact), wasteCategory (wet|dry|recyclable|ewaste|hazardous|domestic_hazardous), matchedItemId (closest id from list or empty string: ' +
+      itemList +
+      '), confidence (0..1), reasonEn, reasonHi, heatmapFocus.';
+
+    const gRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: mt, data: b64 } }] }],
+          generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
+        }),
+      }
+    );
+    const gData = await gRes.json().catch(() => ({}));
+    if (!gRes.ok) {
+      const e = new Error(gData?.error?.status || 'gemini_error');
+      e.detail = gData?.error?.message || `HTTP ${gRes.status}`;
+      throw e;
+    }
+    const raw = JSON.parse(gData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+    const ids = new Set(r.items.map((i) => i.id));
+    let catKey = r.categories[raw.wasteCategory] ? raw.wasteCategory : 'dry';
+    if (raw.material === 'organic_food' || (raw.material === 'paper_cardboard' && raw.condition === 'food_soiled_wet')) catKey = 'wet';
+    const catFb = { wet: 'material_wet_food', dry: 'material_dry_plastic', recyclable: 'material_dry_paper', ewaste: 'material_ewaste', hazardous: 'material_hazardous', domestic_hazardous: 'material_domestic_hazardous' };
+    const matchedItemId = ids.has(raw.matchedItemId) ? raw.matchedItemId : ids.has(catFb[catKey]) ? catFb[catKey] : r.items[0].id;
+    const itemObj = r.items.find((i) => i.id === matchedItemId);
+    const effCat = itemObj ? itemObj.category : catKey;
+    const bin = r.categories[effCat].bin;
+    return {
+      ok: true,
+      result: {
+        itemName: raw.itemName || (itemObj ? itemObj.name.en : 'Scanned item'),
+        itemNameHi: raw.itemNameHi || (itemObj ? itemObj.name.hi : 'स्कैन की गई वस्तु'),
+        material: raw.material || 'mixed_other',
+        condition: raw.condition || 'clean_dry',
+        wasteCategory: effCat,
+        bin,
+        binHex: r.bins[bin].hex,
+        points: itemObj ? itemObj.points : 10,
+        matchedItemId,
+        confidence: Number(raw.confidence) || 0.85,
+        reasonEn: raw.reasonEn || (itemObj ? itemObj.reason.en : ''),
+        reasonHi: raw.reasonHi || (itemObj ? itemObj.reason.hi : ''),
+        heatmapFocus: raw.heatmapFocus || '',
+      },
+    };
   },
 
   async reset() {

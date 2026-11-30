@@ -15,7 +15,7 @@ export default async function handler(req, res) {
     const result = await analyzeWasteImage({ image, mimeType, rules });
     return res.status(200).json({ ok: true, result });
   } catch (e) {
-    if (e instanceof HttpError) return res.status(e.status).json({ error: e.message });
+    if (e instanceof HttpError) return res.status(e.status).json({ error: e.message, ...(e.detail ? { detail: e.detail } : {}) });
     console.error(e);
     return res.status(500).json({ error: 'server_error' });
   }

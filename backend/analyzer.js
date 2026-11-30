@@ -1,7 +1,22 @@
 // Gemini Vision waste & material analyzer.
 // Classifies any scanned object (wrappers, cream tubes, perfume bottles, pens, chairs, food, e-waste...)
 // by material, condition, and waste category, and maps it deterministically to rules.json bins.
+import fs from 'node:fs';
+import path from 'node:path';
 import { HttpError } from './service.js';
+
+export function loadEnvFiles(baseDir) {
+  for (const rel of ['.env', 'backend/.env']) {
+    const p = path.join(baseDir, rel);
+    if (!fs.existsSync(p)) continue;
+    const lines = fs.readFileSync(p, 'utf8').split(/\r?\n/);
+    for (const line of lines) {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+      if (!m || process.env[m[1]] !== undefined) continue;
+      process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+    }
+  }
+}
 
 const MATERIALS = [
   'organic_food',
@@ -158,7 +173,10 @@ export async function analyzeWasteImage({ image, mimeType, rules, apiKey = proce
   const payload = await res.json().catch(() => ({}));
   if (!res.ok) {
     const code = res.status === 429 ? 429 : 502;
-    throw new HttpError(code, payload?.error?.status || 'gemini_error');
+    const err = new HttpError(code, payload?.error?.status || 'gemini_error');
+    err.detail = payload?.error?.message || `HTTP ${res.status}`;
+    console.error('[analyzer] Gemini API error:', res.status, err.detail);
+    throw err;
   }
 
   const text = payload?.candidates?.[0]?.content?.parts?.[0]?.text;

@@ -7,7 +7,9 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createService, HttpError } from './service.js';
 import { createMemoryStore } from './store-memory.js';
-import { analyzeWasteImage } from './analyzer.js';
+import { analyzeWasteImage, loadEnvFiles } from './analyzer.js';
+
+loadEnvFiles(fileURLToPath(new URL('..', import.meta.url)));
 
 const PORT = Number(process.env.PORT || 3000);
 const ADMIN_PIN = String(process.env.ADMIN_PIN || '1234');
@@ -118,7 +120,7 @@ export async function buildApp({ store, random, analyzer } = {}) {
 
       throw new HttpError(404, 'not_found');
     } catch (e) {
-      if (e instanceof HttpError) return send(res, e.status, { error: e.message });
+      if (e instanceof HttpError) return send(res, e.status, { error: e.message, ...(e.detail ? { detail: e.detail } : {}) });
       console.error(e);
       send(res, 500, { error: 'server_error' });
     }

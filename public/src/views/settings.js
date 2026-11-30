@@ -85,6 +85,15 @@ export async function render(root) {
       </div>
 
       <div class="card stack">
+        <h2>${esc(t('set.aiTitle'))}</h2>
+        <div class="field" style="margin-top:0">
+          <label for="geminiKey">${esc(t('set.geminiKey'))}</label>
+          <input type="password" id="geminiKey" autocomplete="off" value="${esc(settings.get('geminiKey') || '')}" placeholder="${esc(t('set.geminiKeyPh'))}">
+          <p class="small sub" style="margin-top:6px">${esc(t('set.geminiKeyHelp'))}</p>
+        </div>
+      </div>
+
+      <div class="card stack">
         ${canInstall ? `<button class="btn ghost block" id="install" type="button">${esc(t('set.install'))}</button>` : ''}
         ${!canInstall && isIos() && !isStandalone() ? `<p class="small sub">${esc(t('set.installIos'))}</p>` : ''}
         <a class="btn ghost block" href="#/admin">${esc(t('set.admin'))}</a>
@@ -113,6 +122,7 @@ export async function render(root) {
   q('#demoLoc').addEventListener('change', (e) => settings.set({ demoBin: e.target.value }));
   q('#ward').addEventListener('change', (e) => api.updateProfile({ ward: e.target.value }));
   q('#name').addEventListener('change', (e) => api.updateProfile({ name: e.target.value }));
+  q('#geminiKey').addEventListener('change', (e) => settings.set({ geminiKey: e.target.value.trim() }));
 
   const install = q('#install');
   if (install)

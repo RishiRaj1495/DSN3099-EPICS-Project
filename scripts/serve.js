@@ -7,10 +7,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { analyzeWasteImage } from '../backend/analyzer.js';
+import { analyzeWasteImage, loadEnvFiles } from '../backend/analyzer.js';
 import { HttpError } from '../backend/service.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+loadEnvFiles(path.resolve(here, '..'));
 const root = path.resolve(here, '../public');
 const rules = JSON.parse(fs.readFileSync(path.join(root, 'rules.json'), 'utf8'));
 const useHttps = process.argv.includes('--https') || process.env.HTTPS === '1';
@@ -52,7 +53,8 @@ async function handler(req, res) {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify({ ok: true, result }));
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
-      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify({ error: e instanceof HttpError ? e.message : 'server_error' }));
+      const body = { error: e instanceof HttpError ? e.message : 'server_error', ...(e?.detail ? { detail: e.detail } : {}) };
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify(body));
     }
     return;
   }
