@@ -16,6 +16,8 @@ export const STRINGS = {
     'top.langLabel': 'Switch language to Hindi',
     'top.settings': 'Settings',
     'top.offline': 'Offline',
+    'top.largeText': 'Toggle large text',
+    'top.pointsPill': '%{pts} pts · %{days}d',
 
     'common.close': 'Close',
     'common.cancel': 'Cancel',
@@ -63,6 +65,12 @@ export const STRINGS = {
     'scan.camUnsupported': 'This browser cannot open the camera. Upload a photo instead.',
     'scan.camError': 'Could not start the camera. Upload a photo instead.',
     'scan.goesIn': 'Put it in the %{bin}',
+    'scan.quickPick': 'Quick pick',
+    'scan.binGuide': 'Bin guide',
+    'scan.guideSub': 'Tap any bin to see what belongs inside.',
+    'scan.guideItems': 'Examples that go in this bin',
+    'scan.autoVoiceOn': 'Auto-voice: On',
+    'scan.autoVoiceOff': 'Auto-voice: Off',
 
     'pick.title': 'Pick an item',
     'pick.search': 'Search, e.g. battery, banana, tetra pack',
@@ -312,6 +320,8 @@ export const STRINGS = {
     'top.langLabel': 'भाषा अंग्रेज़ी में बदलें',
     'top.settings': 'सेटिंग्स',
     'top.offline': 'ऑफ़लाइन',
+    'top.largeText': 'बड़ा टेक्स्ट बदलें',
+    'top.pointsPill': '%{pts} अंक · %{days} दिन',
 
     'common.close': 'बंद करें',
     'common.cancel': 'रद्द करें',
@@ -359,6 +369,12 @@ export const STRINGS = {
     'scan.camUnsupported': 'यह ब्राउज़र कैमरा नहीं खोल सकता। फ़ोटो अपलोड करें।',
     'scan.camError': 'कैमरा चालू नहीं हो सका। फ़ोटो अपलोड करें।',
     'scan.goesIn': 'इसे %{bin} में डालें',
+    'scan.quickPick': 'जल्दी चुनें',
+    'scan.binGuide': 'डिब्बा गाइड',
+    'scan.guideSub': 'किसी भी डिब्बे पर टैप करके देखें उसमें क्या डालें।',
+    'scan.guideItems': 'इस डिब्बे में जाने वाली चीज़ें',
+    'scan.autoVoiceOn': 'ऑटो-आवाज़: चालू',
+    'scan.autoVoiceOff': 'ऑटो-आवाज़: बंद',
 
     'pick.title': 'चीज़ चुनें',
     'pick.search': 'खोजें, जैसे बैटरी, केला, टेट्रा पैक',

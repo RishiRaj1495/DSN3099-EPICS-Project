@@ -1,13 +1,13 @@
 // AR Waste Scanner: live camera or uploaded photo -> on-device model -> overlay with bin colour,
 // category and a one-line reason. Low confidence or no match always falls back to "Pick item from list".
 import CONFIG from '../../config.js';
-import { getRules, guidance } from '../rules.js';
+import { getRules, guidance, binKeyFor, binName, catName } from '../rules.js';
 import { loadDetector } from '../model.js';
 import { openStream, closeStream, cameraMessageKey } from '../camera.js';
 import { dHash } from '../hash.js';
 import { settings } from '../settings.js';
-import { t, getLang } from '../i18n.js';
-import { esc, icon, binPill, toast } from '../ui.js';
+import { t, L, getLang } from '../i18n.js';
+import { esc, icon, binPill, openSheet, toast } from '../ui.js';
 import { speak } from '../voice.js';
 import { session } from '../session.js';
 import { openPicker } from './picker.js';
@@ -23,6 +23,7 @@ let S = null;
 let objectUrl = null;
 let dpr = 1;
 let resizeObs = null;
+let quickFilter = 'all';
 
 const newState = () => ({
   running: false,
@@ -41,9 +42,11 @@ const newState = () => ({
 
 export async function render(root) {
   S = newState();
+  const rules = getRules();
+  const binKeys = Object.keys(rules.bins);
   root.innerHTML = `
     <section class="stack">
-      <div>
+      <div class="scan-head">
         <h1>${esc(t('scan.title'))}</h1>
         <p class="sub">${esc(t('scan.sub'))}</p>
       </div>
@@ -51,11 +54,44 @@ export async function render(root) {
         <video id="cam" playsinline muted hidden></video>
         <img id="shot" alt="" hidden>
         <canvas id="ov"></canvas>
-        <div class="idle" id="idle">${esc(t('scan.idle'))}</div>
+        <div class="reticle" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
+        <div class="stage-hud"><p class="status-pill" id="status" role="status" aria-live="polite"></p></div>
+        <div class="idle" id="idle">
+          <div class="idle-inner">
+            <div class="idle-cta">
+              <button class="btn cam-hero" id="idleCamBtn" type="button">${icon('camera', 20)}<span>${esc(t('scan.start'))}</span></button>
+              <label class="btn ghost" for="file">${icon('upload', 18)}<span>${esc(t('scan.upload'))}</span></label>
+            </div>
+            <p class="idle-sub">${esc(t('scan.idle'))}</p>
+            <div class="bin-legend" id="binLegend">
+              ${binKeys
+                .map(
+                  (k) =>
+                    `<button type="button" class="guide-pill" data-guide="${esc(k)}"><i class="dot" style="background:${esc(rules.bins[k].hex)}"></i><span>${esc(binName(k))}</span></button>`
+                )
+                .join('')}
+            </div>
+          </div>
+        </div>
       </div>
-      <p class="small sub" id="status" role="status" aria-live="polite"></p>
       <div id="hint"></div>
       <div id="result"></div>
+      <div class="quick-tray">
+        <div class="tray-head">
+          <span class="label" style="margin:0">${esc(t('scan.quickPick'))}</span>
+          <button type="button" class="guide-link-btn" id="guideBtn">${esc(t('scan.binGuide'))}</button>
+        </div>
+        <div class="filter-strip" id="filterStrip" role="group" aria-label="${esc(t('scan.binGuide'))}">
+          <button type="button" class="fchip" data-bin="all" aria-pressed="${quickFilter === 'all'}">${esc(t('common.all'))}</button>
+          ${binKeys
+            .map(
+              (k) =>
+                `<button type="button" class="fchip" data-bin="${esc(k)}" aria-pressed="${quickFilter === k}"><i class="dot" style="background:${esc(rules.bins[k].hex)}"></i><span>${esc(binName(k))}</span></button>`
+            )
+            .join('')}
+        </div>
+        <div class="item-rail" id="quickRail"></div>
+      </div>
       <div class="row" id="actions">
         <button class="btn" id="camBtn" type="button">${icon('camera')}<span id="camLabel">${esc(t('scan.start'))}</span></button>
         <input id="file" type="file" accept="image/*" class="sr-only">
@@ -75,12 +111,33 @@ export async function render(root) {
     result: root.querySelector('#result'),
     camBtn: root.querySelector('#camBtn'),
     camLabel: root.querySelector('#camLabel'),
+    idleCamBtn: root.querySelector('#idleCamBtn'),
     file: root.querySelector('#file'),
     pickBtn: root.querySelector('#pickBtn'),
+    quickRail: root.querySelector('#quickRail'),
+    filterStrip: root.querySelector('#filterStrip'),
   };
 
   el.camBtn.addEventListener('click', () => (S.running ? stopCamera() : startCamera()));
+  el.idleCamBtn.addEventListener('click', () => startCamera());
   el.pickBtn.addEventListener('click', openManualPicker);
+  root.querySelector('#guideBtn').addEventListener('click', () => openBinGuide(quickFilter === 'all' ? binKeys[0] : quickFilter));
+  root.querySelector('#binLegend').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-guide]');
+    if (b) openBinGuide(b.dataset.guide);
+  });
+  el.filterStrip.addEventListener('click', (e) => {
+    const b = e.target.closest('.fchip');
+    if (!b) return;
+    quickFilter = b.dataset.bin;
+    el.filterStrip.querySelectorAll('.fchip').forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+    renderQuickRail();
+  });
+  el.quickRail.addEventListener('click', (e) => {
+    const b = e.target.closest('.item-pill');
+    if (!b) return;
+    pickItemById(b.dataset.id);
+  });
   el.file.addEventListener('change', () => {
     const f = el.file.files && el.file.files[0];
     el.file.value = '';
@@ -91,6 +148,7 @@ export async function render(root) {
     resizeObs.observe(el.stage);
   }
   sizeCanvas();
+  renderQuickRail();
   renderResult();
   updateActions();
 }
@@ -168,6 +226,7 @@ async function startCamera() {
   el.cam.hidden = false;
   el.shot.hidden = true;
   el.idle.hidden = true;
+  el.stage.classList.add('live');
   const ratio = () => setStageRatio(el.cam.videoWidth, el.cam.videoHeight);
   if (el.cam.videoWidth) ratio();
   else el.cam.addEventListener('loadedmetadata', ratio, { once: true });
@@ -197,7 +256,10 @@ function stopCamera() {
   cancelAnimationFrame(S.raf);
   closeStream(el.cam);
   el.cam.hidden = true;
-  if (el.shot.hidden) el.idle.hidden = false;
+  if (el.shot.hidden) {
+    el.idle.hidden = false;
+    el.stage.classList.remove('live');
+  }
   S.last = null;
   status('');
   draw();
@@ -241,6 +303,7 @@ function onFile(file) {
     S.mode = 'upload';
     setStageRatio(el.shot.naturalWidth, el.shot.naturalHeight);
     el.idle.hidden = true;
+    el.stage.classList.add('live');
     status(t('scan.analysing'));
     const ok = await ensureDetector();
     if (!ok) {
@@ -337,14 +400,80 @@ function showUncertain(best, source) {
   el.hint.querySelector('#noBtn').addEventListener('click', openManualPicker);
 }
 
+function pickItemById(id) {
+  S.manualLock = Date.now() + 10000;
+  S.last = null;
+  draw();
+  setResult(id, { score: 1, source: 'manual', label: '' });
+}
+
+function renderQuickRail() {
+  if (!el.quickRail) return;
+  const rules = getRules();
+  const curId = session.pending && session.pending.itemId;
+  const items = rules.items.filter((it) => quickFilter === 'all' || binKeyFor(it) === quickFilter);
+  el.quickRail.innerHTML = items
+    .map((it) => {
+      const hex = rules.bins[binKeyFor(it)].hex;
+      return `<button type="button" class="item-pill ${curId === it.id ? 'active' : ''}" data-id="${esc(it.id)}"><i class="dot" style="background:${esc(hex)}"></i><span>${esc(L(it.name))}</span></button>`;
+    })
+    .join('');
+}
+
+function openBinGuide(initialBin) {
+  const rules = getRules();
+  const binKeys = Object.keys(rules.bins);
+  let active = rules.bins[initialBin] ? initialBin : binKeys[0];
+  openSheet(t('scan.binGuide'), (body, sheet) => {
+    const drawGuide = () => {
+      const bin = rules.bins[active];
+      const cats = Object.entries(rules.categories).filter(([, c]) => c.bin === active);
+      const items = rules.items.filter((it) => binKeyFor(it) === active);
+      body.innerHTML = `
+        <p class="small sub" style="margin-bottom:10px">${esc(t('scan.guideSub'))}</p>
+        <div class="guide-tabs" role="tablist">
+          ${binKeys
+            .map((k) => {
+              const sel = k === active;
+              return `<button type="button" class="guide-tab" data-gtab="${esc(k)}" aria-selected="${sel}" style="${sel ? `background:${esc(rules.bins[k].hex)};color:#fff;border-color:transparent` : ''}">${esc(binName(k))}</button>`;
+            })
+            .join('')}
+        </div>
+        <div class="stack">
+          <div>${binPill(bin.hex, `${binName(active)} · ${cats.map(([ck]) => catName(ck)).join(', ')}`)}</div>
+          <p class="label" style="margin:6px 0 0">${esc(t('scan.guideItems'))}</p>
+          <div class="guide-items">
+            ${items
+              .map(
+                (it) =>
+                  `<button type="button" class="pick-item" data-pick="${esc(it.id)}" style="--bin:${esc(bin.hex)}">
+                     <span class="sw" aria-hidden="true"></span>
+                     <span class="grow"><strong>${esc(L(it.name))}</strong><br><span class="small sub">${esc(L(it.reason))}</span></span>
+                   </button>`
+              )
+              .join('')}
+          </div>
+        </div>`;
+      body.querySelectorAll('[data-gtab]').forEach((b) =>
+        b.addEventListener('click', () => {
+          active = b.dataset.gtab;
+          drawGuide();
+        })
+      );
+      body.querySelectorAll('[data-pick]').forEach((b) =>
+        b.addEventListener('click', () => {
+          sheet.close();
+          pickItemById(b.dataset.pick);
+        })
+      );
+    };
+    drawGuide();
+  });
+}
+
 function openManualPicker() {
   openPicker({
-    onPick: (id) => {
-      S.manualLock = Date.now() + 10000;
-      S.last = null;
-      draw();
-      setResult(id, { score: 1, source: 'manual', label: '' });
-    },
+    onPick: pickItemById,
   });
 }
 
@@ -358,6 +487,7 @@ function setResult(itemId, { score, source, label }) {
   else if (source === 'upload') hash = dHash(el.shot);
   session.pending = { itemId, hash, score, source, label: label || '', t: Date.now() };
   el.hint.innerHTML = '';
+  renderQuickRail();
   renderResult();
   updateActions();
   if (settings.get('voice')) speakGuidance(g);
@@ -367,19 +497,30 @@ function renderResult() {
   const p = session.pending;
   if (!p) {
     el.result.innerHTML = '';
+    if (el.stage) el.stage.classList.remove('has-bin');
     return;
   }
   const g = guidance(p.itemId);
+  if (el.stage) {
+    el.stage.classList.add('has-bin');
+    el.stage.style.setProperty('--bin', g.hex);
+  }
   const src =
     p.source === 'camera'
       ? t('scan.srcCamera', { label: p.label || g.name })
       : p.source === 'upload'
         ? t('scan.srcUpload', { label: p.label || g.name })
         : t('scan.srcManual');
+  const voiceOn = !!settings.get('voice');
   el.result.innerHTML = `
     <article class="card result hero" style="--bin:${esc(g.hex)}" aria-live="polite">
-      <p class="small sub">${esc(src)}</p>
-      <h2>${esc(g.name)}</h2>
+      <div class="row spread" style="align-items:flex-start">
+        <div>
+          <p class="small sub">${esc(src)}</p>
+          <h2>${esc(g.name)}</h2>
+        </div>
+        <button class="voice-toggle" id="autoVoiceBtn" type="button" aria-pressed="${voiceOn}">${esc(t(voiceOn ? 'scan.autoVoiceOn' : 'scan.autoVoiceOff'))}</button>
+      </div>
       ${binPill(g.hex, `${g.binName} · ${g.category}`)}
       <p class="reason">${esc(g.reason)}</p>
       <p class="small sub" style="margin-top:8px">${esc(t('scan.earn', { n: g.points }))}</p>
@@ -390,6 +531,13 @@ function renderResult() {
       <button class="link" id="notRight" type="button">${esc(t('scan.notRight'))}</button>
     </article>`;
   el.result.querySelector('#listenBtn').addEventListener('click', () => speakGuidance(g));
+  el.result.querySelector('#autoVoiceBtn').addEventListener('click', (e) => {
+    const next = !settings.get('voice');
+    settings.set({ voice: next });
+    e.currentTarget.setAttribute('aria-pressed', String(next));
+    e.currentTarget.textContent = t(next ? 'scan.autoVoiceOn' : 'scan.autoVoiceOff');
+    if (next) speakGuidance(g);
+  });
   el.result.querySelector('#notRight').addEventListener('click', openManualPicker);
 }
 
