@@ -6,6 +6,7 @@ export default {
   // 'rest'     -> talks to the reference backend in /backend (or your own API with the same endpoints)
   BACKEND: 'local',
   REST_BASE_URL: 'http://localhost:3000/api',
+  ANALYZE_URL: '/api/analyze',
 
   // Demo-only PIN for the authority dashboard in 'local' mode.
   // In 'rest' mode the server checks its own ADMIN_PIN env var instead.

@@ -7,9 +7,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { analyzeWasteImage } from '../backend/analyzer.js';
+import { HttpError } from '../backend/service.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../public');
+const rules = JSON.parse(fs.readFileSync(path.join(root, 'rules.json'), 'utf8'));
 const useHttps = process.argv.includes('--https') || process.env.HTTPS === '1';
 const port = Number(process.env.PORT || (useHttps ? 8443 : 8080));
 
@@ -25,12 +28,32 @@ const MIME = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-function handler(req, res) {
+async function handler(req, res) {
   let urlPath;
   try {
     urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   } catch {
     res.writeHead(400).end('Bad request');
+    return;
+  }
+  if (urlPath === '/api/analyze') {
+    if (req.method === 'OPTIONS') { res.writeHead(204).end(); return; }
+    if (req.method !== 'POST') { res.writeHead(405, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'method_not_allowed' })); return; }
+    try {
+      const chunks = [];
+      let size = 0;
+      for await (const c of req) {
+        size += c.length;
+        if (size > 4_000_000) throw new HttpError(413, 'too_large');
+        chunks.push(c);
+      }
+      const { image, mimeType } = JSON.parse(Buffer.concat(chunks).toString() || '{}');
+      const result = await analyzeWasteImage({ image, mimeType, rules });
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify({ ok: true, result }));
+    } catch (e) {
+      const status = e instanceof HttpError ? e.status : 500;
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify({ error: e instanceof HttpError ? e.message : 'server_error' }));
+    }
     return;
   }
   if (urlPath.endsWith('/')) urlPath += 'index.html';

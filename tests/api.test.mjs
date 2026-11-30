@@ -2,9 +2,11 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildApp } from '../backend/server.js';
+import { analyzeWasteImage, normalizeAnalysis } from '../backend/analyzer.js';
 import fs from 'node:fs';
 
 const seed = JSON.parse(fs.readFileSync(new URL('../public/data/seed.json', import.meta.url)));
+const rules = JSON.parse(fs.readFileSync(new URL('../public/rules.json', import.meta.url)));
 let server, base;
 let rnd = () => 0.99; // 0.99 = no automatic spot check; 0 = always spot check
 const bin = seed.bins.find((b) => b.id === 'BIN-A-G1');
@@ -162,4 +164,58 @@ test('admin PIN brute force is rate limited', async () => {
   let last;
   for (let i = 0; i < 7; i++) last = await call('/admin/login', { method: 'POST', body: { pin: 'x' + i } });
   assert.equal(last.status, 429);
+});
+
+test('analyze: returns 503 when Gemini API key is unset and normalizes material + waste types', async () => {
+  const prevKey = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  const missing = await call('/analyze', { method: 'POST', user: 'u-ai1', body: { image: 'data:image/jpeg;base64,' + 'A'.repeat(64) } });
+  assert.equal(missing.status, 503);
+  assert.equal(missing.data.error, 'gemini_not_configured');
+  if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+
+  const fakeFetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      candidates: [{
+        content: {
+          parts: [{
+            text: JSON.stringify({
+              itemName: 'Nirma detergent wrapper',
+              itemNameHi: 'निरमा डिटर्जेंट रैपर',
+              material: 'mlp_wrapper_film',
+              condition: 'clean_dry',
+              wasteCategory: 'dry',
+              matchedItemId: '',
+              confidence: 0.94,
+              reasonEn: 'Shake out powder and drop in blue bin.',
+              reasonHi: 'पाउडर झाड़कर नीले डिब्बे में डालें।',
+              heatmapFocus: 'foil-lined multilayer plastic packet',
+            }),
+          }],
+        },
+      }],
+    }),
+  });
+  const res = await analyzeWasteImage({
+    image: 'data:image/jpeg;base64,' + 'A'.repeat(64),
+    rules,
+    apiKey: 'test-key',
+    fetchImpl: fakeFetch,
+  });
+  assert.equal(res.bin, 'blue');
+  assert.equal(res.matchedItemId, 'material_mlp_wrapper');
+  assert.equal(res.heatmapFocus, 'foil-lined multilayer plastic packet');
+
+  const soiledBox = normalizeAnalysis({
+    itemName: 'Food-soiled paper box',
+    material: 'paper_cardboard',
+    condition: 'food_soiled_wet',
+    wasteCategory: 'recyclable',
+    matchedItemId: '',
+    confidence: 0.9,
+  }, rules);
+  assert.equal(soiledBox.wasteCategory, 'wet');
+  assert.equal(soiledBox.bin, 'green');
 });
