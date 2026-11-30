@@ -6,6 +6,7 @@ const KEY = 'sortright:settings';
 const defaults = () => ({
   lang: String(navigator.language || 'en').toLowerCase().startsWith('hi') ? 'hi' : 'en',
   voice: false,
+  largeText: false,
   demo: CONFIG.DEMO_MODE_DEFAULT,
   demoBin: 'BIN-A-G1',
 });
