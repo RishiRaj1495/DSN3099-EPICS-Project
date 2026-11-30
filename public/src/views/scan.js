@@ -241,9 +241,14 @@ async function runAiDeepScan() {
     status('');
   } catch (e) {
     if (S.destroyed) return;
-    const msg = e.message === 'gemini_not_configured' ? t('scan.aiNoKey') : t('scan.aiFail');
+    const msg =
+      e.message === 'gemini_not_configured'
+        ? t('scan.aiNoKey')
+        : e.detail
+          ? e.detail
+          : `${t('scan.aiFail')} (${e.message})`;
     status('');
-    toast(msg);
+    toast(msg, 5200);
   } finally {
     if (S) S.aiBusy = false;
     if (el.aiBtn) el.aiBtn.disabled = false;

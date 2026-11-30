@@ -8,6 +8,7 @@ const defaults = () => ({
   voice: false,
   largeText: false,
   theme: 'light',
+  geminiKey: '',
   demo: CONFIG.DEMO_MODE_DEFAULT,
   demoBin: 'BIN-A-G1',
 });
