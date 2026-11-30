@@ -6,6 +6,7 @@ export const LANGS = ['en', 'hi'];
 export const STRINGS = {
   en: {
     'app.name': 'SortRight',
+    'app.sub': 'Waste Sorting Guide',
     'nav.label': 'Main navigation',
     'nav.scan': 'Scan',
     'nav.bins': 'Bins',
@@ -71,6 +72,9 @@ export const STRINGS = {
     'scan.guideItems': 'Examples that go in this bin',
     'scan.autoVoiceOn': 'Auto-voice: On',
     'scan.autoVoiceOff': 'Auto-voice: Off',
+    'scan.fullList': 'Full list',
+    'scan.searchPh': 'Search item (bottle, battery, peel...)',
+    'scan.noMatchSearch': 'No matching items.',
 
     'pick.title': 'Pick an item',
     'pick.search': 'Search, e.g. battery, banana, tetra pack',
@@ -310,6 +314,7 @@ export const STRINGS = {
 
   hi: {
     'app.name': 'SortRight',
+    'app.sub': 'कचरा छांटने की गाइड',
     'nav.label': 'मुख्य मेन्यू',
     'nav.scan': 'स्कैन',
     'nav.bins': 'डिब्बे',
@@ -375,6 +380,9 @@ export const STRINGS = {
     'scan.guideItems': 'इस डिब्बे में जाने वाली चीज़ें',
     'scan.autoVoiceOn': 'ऑटो-आवाज़: चालू',
     'scan.autoVoiceOff': 'ऑटो-आवाज़: बंद',
+    'scan.fullList': 'पूरी सूची',
+    'scan.searchPh': 'चीज़ खोजें (बोतल, बैटरी, छिलका...)',
+    'scan.noMatchSearch': 'कोई चीज़ नहीं मिली।',
 
     'pick.title': 'चीज़ चुनें',
     'pick.search': 'खोजें, जैसे बैटरी, केला, टेट्रा पैक',
