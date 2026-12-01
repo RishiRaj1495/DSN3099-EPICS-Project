@@ -58,19 +58,32 @@ const CATEGORY_FALLBACK_ITEM = {
   domestic_hazardous: 'material_domestic_hazardous',
 };
 
+const ITEM_PROPS = {
+  itemName: { type: 'STRING' },
+  itemNameHi: { type: 'STRING' },
+  material: { type: 'STRING', enum: MATERIALS },
+  condition: { type: 'STRING', enum: CONDITIONS },
+  wasteCategory: { type: 'STRING', enum: CATEGORIES },
+  matchedItemId: { type: 'STRING' },
+  confidence: { type: 'NUMBER' },
+  reasonEn: { type: 'STRING' },
+  reasonHi: { type: 'STRING' },
+  heatmapFocus: { type: 'STRING' },
+  box_2d: { type: 'ARRAY', items: { type: 'INTEGER' } },
+};
+
 const SCHEMA = {
   type: 'OBJECT',
   properties: {
-    itemName: { type: 'STRING' },
-    itemNameHi: { type: 'STRING' },
-    material: { type: 'STRING', enum: MATERIALS },
-    condition: { type: 'STRING', enum: CONDITIONS },
-    wasteCategory: { type: 'STRING', enum: CATEGORIES },
-    matchedItemId: { type: 'STRING' },
-    confidence: { type: 'NUMBER' },
-    reasonEn: { type: 'STRING' },
-    reasonHi: { type: 'STRING' },
-    heatmapFocus: { type: 'STRING' },
+    ...ITEM_PROPS,
+    itemsDetected: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: ITEM_PROPS,
+        required: ['itemName', 'itemNameHi', 'material', 'condition', 'wasteCategory', 'confidence', 'reasonEn', 'reasonHi'],
+      },
+    },
   },
   required: ['itemName', 'itemNameHi', 'material', 'condition', 'wasteCategory', 'confidence', 'reasonEn', 'reasonHi', 'heatmapFocus'],
 };
@@ -82,13 +95,11 @@ function stripDataUrl(raw, fallbackMime = 'image/jpeg') {
   return { mimeType: /^image\/[a-zA-Z0-9.+-]+$/.test(fallbackMime) ? fallbackMime : 'image/jpeg', base64: s.replace(/\s+/g, '') };
 }
 
-export function normalizeAnalysis(raw, rules) {
-  const itemIds = new Set(rules.items.map((i) => i.id));
+function normalizeOne(raw, rules, itemIds) {
   const material = MATERIALS.includes(raw.material) ? raw.material : 'mixed_other';
   const condition = CONDITIONS.includes(raw.condition) ? raw.condition : 'clean_dry';
   let wasteCategory = CATEGORIES.includes(raw.wasteCategory) ? raw.wasteCategory : 'dry';
 
-  // Food-soiled organic or paper/cardboard belongs in wet waste so recyclables stay clean.
   if (material === 'organic_food' || (material === 'paper_cardboard' && condition === 'food_soiled_wet')) {
     wasteCategory = 'wet';
   }
@@ -107,6 +118,7 @@ export function normalizeAnalysis(raw, rules) {
   const cat = rules.categories[effectiveCategory] || rules.categories.dry;
   const bin = cat.bin;
   const binObj = rules.bins[bin];
+  const box = Array.isArray(raw.box_2d) && raw.box_2d.length === 4 ? raw.box_2d.map((n) => Math.max(0, Math.min(1000, Number(n) || 0))) : null;
 
   return {
     itemName: String(raw.itemName || (matchedItem ? matchedItem.name.en : 'Scanned item')).trim().slice(0, 80),
@@ -122,7 +134,18 @@ export function normalizeAnalysis(raw, rules) {
     reasonEn: String(raw.reasonEn || (matchedItem ? matchedItem.reason.en : 'Place in the suggested bin.')).trim().slice(0, 220),
     reasonHi: String(raw.reasonHi || (matchedItem ? matchedItem.reason.hi : 'सुझाए गए डिब्बे में डालें।')).trim().slice(0, 260),
     heatmapFocus: String(raw.heatmapFocus || '').trim().slice(0, 120),
+    box_2d: box,
   };
+}
+
+export function normalizeAnalysis(raw, rules) {
+  const itemIds = new Set(rules.items.map((i) => i.id));
+  const primary = normalizeOne(raw, rules, itemIds);
+  const extra = Array.isArray(raw.itemsDetected)
+    ? raw.itemsDetected.slice(0, 5).map((x) => normalizeOne(x, rules, itemIds))
+    : [];
+  primary.itemsDetected = extra.length ? extra : [primary];
+  return primary;
 }
 
 export async function analyzeWasteImage({ image, mimeType, rules, apiKey = process.env.GEMINI_API_KEY, model = process.env.GEMINI_MODEL || 'gemini-2.5-flash', fetchImpl = fetch } = {}) {
@@ -142,6 +165,7 @@ export async function analyzeWasteImage({ image, mimeType, rules, apiKey = proce
     '4. matchedItemId: pick the closest id from this list, or empty string if none fits well: ' + itemSummary,
     '5. reasonEn and reasonHi: short 1-sentence disposal instruction (e.g. rinse/empty/wrap).',
     '6. heatmapFocus: brief phrase naming the visual material/texture cue you focused on (e.g. "multilayer foil packet edges", "moist cooked rice texture", "amber glass spray bottle").',
+    '7. box_2d: [ymin, xmin, ymax, xmax] bounding box normalized 0..1000, and if multiple waste items are visible in the photo, list up to 5 in itemsDetected with their own box_2d and classification.',
   ].join('\n');
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;

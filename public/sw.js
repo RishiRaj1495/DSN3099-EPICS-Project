@@ -3,7 +3,7 @@
 //  - CDN libraries and AI model weights (TensorFlow.js, jsQR, Leaflet, fonts): cache-first, so scanning works offline after the first visit.
 //  - Map tiles and the REST API: never cached here.
 // Bump VERSION whenever you change the SHELL list so old caches are cleaned up.
-const VERSION = 'v1.6.0';
+const VERSION = 'v1.7.0';
 const SHELL_CACHE = 'sortright-shell-' + VERSION;
 const LIB_CACHE = 'sortright-libs-v1';
 

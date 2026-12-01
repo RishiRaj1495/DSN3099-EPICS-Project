@@ -1,6 +1,6 @@
 // Engagement layer: points, streak, badges, ward/people leaderboard and recent drops.
 import { api } from '../services/index.js';
-import { getRules, itemById } from '../rules.js';
+import { getRules, itemById, binKeyFor } from '../rules.js';
 import { t, L } from '../i18n.js';
 import { esc, icon, pct, timeAgo, toast } from '../ui.js';
 import { BADGE_IDS } from '../shared/engagement.js';
@@ -8,10 +8,24 @@ import { BADGE_IDS } from '../shared/engagement.js';
 let tab = 'wards';
 
 export async function render(root) {
-  const [me, drops, lb, ch, partners] = await Promise.all([api.getMe(), api.getDrops(6), api.getLeaderboard(), api.getChallenges(), api.getPartnerRewards()]);
+  const [me, allDrops, lb, ch, partners] = await Promise.all([api.getMe(), api.getDrops(50), api.getLeaderboard(), api.getChallenges(), api.getPartnerRewards()]);
+  const drops = allDrops.slice(0, 6);
   const rules = getRules();
   const todayPct = Math.min(100, Math.round((me.todayPoints / me.dailyCap) * 100));
   const wardRank = lb.wards.findIndex((w) => w.id === me.ward) + 1;
+
+  const okDrops = allDrops.filter((d) => d.ok);
+  const counts = { wet: 0, dry: 0, special: 0 };
+  okDrops.forEach((d) => {
+    const it = itemById(d.itemId);
+    const b = it ? binKeyFor(it) : 'blue';
+    if (b === 'green') counts.wet++;
+    else if (b === 'blue') counts.dry++;
+    else counts.special++;
+  });
+  const totalOk = Math.max(1, okDrops.length);
+  const divertedKg = (me.counts.drops * 0.18).toFixed(1);
+  const co2Kg = (me.counts.drops * 0.35).toFixed(1);
 
   const rows =
     tab === 'wards'
@@ -59,6 +73,23 @@ export async function render(root) {
       <div class="card stack">
         <p class="small"><strong>${esc(t('rew.today', { n: me.todayPoints, cap: me.dailyCap }))}</strong></p>
         <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${me.dailyCap}" aria-valuenow="${me.todayPoints}"><i style="width:${todayPct}%"></i></div>
+      </div>
+
+      <div class="card stack">
+        <div class="row spread">
+          <h2>${esc(t('rew.impact'))}</h2>
+          <span class="small sub">${esc(t('rew.diverted', { kg: divertedKg }))} · ${esc(t('rew.co2', { kg: co2Kg }))}</span>
+        </div>
+        ${[
+          { label: t('rew.binWet'), n: counts.wet, hex: rules.bins.green.hex },
+          { label: t('rew.binDry'), n: counts.dry, hex: rules.bins.blue.hex },
+          { label: t('rew.binSpecial'), n: counts.special, hex: rules.bins.red.hex },
+        ]
+          .map(
+            (b) => `<div style="font-size:13px"><div class="row spread"><span>${esc(b.label)}</span><b>${b.n}</b></div>
+              <div class="bar" style="margin-top:4px"><i style="width:${okDrops.length ? Math.round((b.n / totalOk) * 100) : 0}%;background:${esc(b.hex)}"></i></div></div>`
+          )
+          .join('')}
       </div>
 
       <a class="card tint" href="#/learn" style="display:block;color:inherit;text-decoration:none">
